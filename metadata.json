@@ -1,0 +1,6 @@
+{
+  "name": "B.N LOC – Location de Voitures au Maroc",
+  "description": "Plateforme complète de location de voitures au Maroc avec réservation en ligne, vérification de disponibilité en temps réel et tableau de bord d'administration B.N LOC.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

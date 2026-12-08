@@ -1,0 +1,303 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-arabic: "Cairo", "Plus Jakarta Sans", sans-serif;
+  --color-navy-950: #050505;
+  --color-navy-900: #0A0A0A;
+  --color-navy-800: #171717;
+  --color-navy-700: #262626;
+  --color-emerald-brand: #046C4E;
+  --color-emerald-brand-dark: #03543D;
+  --color-gold-600: #B9932C;
+  --color-gold-500: #D9B44A;
+  --color-gold-400: #E5C567;
+  --color-gold-100: #FBF5E4;
+  --color-white: #FAFAFA;
+}
+
+@layer base {
+  :root {
+    --icon-color: #046C4E;
+    --icon-bg: rgba(4, 108, 78, 0.1);
+  }
+  .dark {
+    --icon-color: #34D399;
+    --icon-bg: rgba(4, 108, 78, 0.2);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #FAF6EE;
+    color: #0A0A0A;
+  }
+
+  html[dir="rtl"] {
+    font-family: var(--font-arabic);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  html[dir="rtl"] .font-display {
+    font-family: var(--font-arabic);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+.hero-search-dark input[type="date"] {
+  color-scheme: dark;
+}
+
+.hero-search-dark input::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+}
+
+header[data-testid="site-navbar"] {
+  -webkit-backdrop-filter: blur(2.8px);
+  backdrop-filter: blur(2.8px);
+  transition: backdrop-filter 0.3s ease, -webkit-backdrop-filter 0.3s ease;
+}
+
+@media (hover: hover) {
+  header[data-testid="site-navbar"]:hover {
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+.hero-bg-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.5;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-bg-layer.hero-bg-layer--active {
+  opacity: 1;
+}
+
+/* ==================== NAVBAR LOGO: GOLD GALAXY CLICK ANIMATION ==================== */
+.bn-galaxy-logo-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.bn-galaxy-glow {
+  position: absolute;
+  inset: -18px -28px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 215, 0, 0.36) 0%,
+    rgba(184, 134, 11, 0.2) 45%,
+    transparent 72%
+  );
+  opacity: 0;
+  transform: scale(0.75);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bn-galaxy-glow--active {
+  animation: bn-galaxy-glow-fade 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bn-galaxy-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 132px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.bn-galaxy-frame {
+  position: relative;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transform-origin: center;
+  will-change: transform, filter;
+}
+
+.bn-galaxy-frame--active {
+  animation: bn-logo-gold-pulse 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bn-galaxy-shimmer {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 248, 220, 0.12) 39%,
+    rgba(255, 215, 0, 0.62) 50%,
+    rgba(184, 134, 11, 0.18) 61%,
+    transparent 76%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bn-galaxy-shimmer--active {
+  animation: bn-gold-shimmer-sweep 0.92s cubic-bezier(0.25, 1, 0.5, 1) 0.12s forwards;
+}
+
+@keyframes bn-logo-gold-pulse {
+  0% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(255, 215, 0, 0));
+  }
+  38% {
+    transform: scale(1.08);
+    filter: drop-shadow(0 0 12px rgba(255, 215, 0, 0.75))
+      drop-shadow(0 0 24px rgba(184, 134, 11, 0.45));
+  }
+  100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(255, 215, 0, 0));
+  }
+}
+
+@keyframes bn-galaxy-glow-fade {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes bn-gold-shimmer-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(150%) skewX(-18deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bn-galaxy-canvas,
+  .bn-galaxy-shimmer--active {
+    display: none;
+  }
+  .bn-galaxy-frame--active {
+    animation: bn-logo-reduced-glow 0.9s ease forwards;
+  }
+  .bn-galaxy-glow--active {
+    animation: bn-logo-reduced-bg 0.9s ease forwards;
+  }
+}
+
+@keyframes bn-logo-reduced-glow {
+  0% {
+    filter: drop-shadow(0 0 0 rgba(255, 215, 0, 0));
+  }
+  40% {
+    filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.6));
+  }
+  100% {
+    filter: drop-shadow(0 0 0 rgba(255, 215, 0, 0));
+  }
+}
+
+@keyframes bn-logo-reduced-bg {
+  0% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body {
+    background: #FAFAFA !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #printable-receipt,
+  #printable-receipt * {
+    visibility: visible;
+  }
+  #printable-receipt {
+    position: fixed;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 390px;
+    margin: 0 auto;
+    padding: 20px 24px;
+    background: #FAFAFA !important;
+    color: #0A0A0A !important;
+    border: none !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
