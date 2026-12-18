@@ -40,19 +40,44 @@ const STATUS_PILL: Record<
   ReservationStatus,
   { label: string; dot: string; bg: string; text: string }
 > = {
-  pending: { label: 'En attente', dot: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700' },
-  confirmed: { label: 'Confirmée', dot: 'bg-emerald-500', bg: 'bg-emerald-50', text: 'text-[#046C4E]' },
-  ongoing: { label: 'Location en cours', dot: 'bg-teal-500', bg: 'bg-teal-50', text: 'text-teal-700' },
-  completed: { label: 'Terminée', dot: 'bg-slate-500', bg: 'bg-slate-100', text: 'text-slate-700' },
-  cancelled: { label: 'Annulée', dot: 'bg-rose-500', bg: 'bg-rose-50', text: 'text-rose-700' },
+  pending: {
+    label: 'En attente',
+    dot: 'bg-amber-500',
+    bg: 'bg-amber-50 border border-amber-200',
+    text: 'text-amber-700',
+  },
+  confirmed: {
+    label: 'Confirmée',
+    dot: 'bg-emerald-500',
+    bg: 'bg-emerald-50 border border-emerald-200',
+    text: 'text-emerald-700',
+  },
+  ongoing: {
+    label: 'Location en cours',
+    dot: 'bg-teal-500',
+    bg: 'bg-teal-50 border border-teal-200',
+    text: 'text-teal-700',
+  },
+  completed: {
+    label: 'Terminée',
+    dot: 'bg-slate-400',
+    bg: 'bg-slate-100 border border-slate-200',
+    text: 'text-slate-600',
+  },
+  cancelled: {
+    label: 'Annulée',
+    dot: 'bg-rose-500',
+    bg: 'bg-rose-50 border border-rose-200',
+    text: 'text-rose-700',
+  },
 };
 
 const DONUT_COLORS: Record<ReservationStatus, string> = {
   pending: '#F59E0B',
-  confirmed: '#046C4E',
-  ongoing: '#0D9488',
-  completed: '#64748B',
-  cancelled: '#FB7185',
+  confirmed: '#10B981',
+  ongoing: '#14B8A6',
+  completed: '#94A3B8',
+  cancelled: '#F43F5E',
 };
 
 export function DashboardOverview({
@@ -99,12 +124,12 @@ export function DashboardOverview({
       <div className="space-y-6">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-28 bg-white border border-slate-200 rounded-2xl animate-pulse" />
+            <div key={i} className="h-28 bg-[#FAFAFA] border border-slate-200 rounded-2xl animate-pulse" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-80 bg-white border border-slate-200 rounded-2xl animate-pulse" />
-          <div className="h-80 bg-white border border-slate-200 rounded-2xl animate-pulse" />
+          <div className="h-80 bg-[#FAFAFA] border border-slate-200 rounded-2xl animate-pulse" />
+          <div className="h-80 bg-[#FAFAFA] border border-slate-200 rounded-2xl animate-pulse" />
         </div>
       </div>
     );
@@ -112,7 +137,7 @@ export function DashboardOverview({
 
   if (error || !data) {
     return (
-      <div className="bg-white border border-rose-200 rounded-2xl p-6 text-rose-700 text-sm">
+      <div className="bg-[#FAFAFA] border border-rose-200 rounded-2xl p-6 text-rose-700 text-sm">
         {error || 'Données indisponibles.'}
       </div>
     );
@@ -125,49 +150,48 @@ export function DashboardOverview({
   }));
   const nonZeroStatuses = coloredBreakdown.filter((s) => s.count > 0);
 
-  const whiteKpiCards = [
+  const kpiCards: Array<{
+    label: string;
+    value: number;
+    sublabel?: string;
+    icon: typeof Car;
+    iconCls: string;
+  }> = [
     {
       label: 'Véhicules au total',
-      value: stats.total_vehicles,
-      sublabel: stats.total_models !== undefined ? `${stats.total_models} modèles` : undefined,
+      value: stats.published_vehicles ?? stats.total_models ?? 8,
       icon: Car,
-      iconCls: 'bg-slate-100 text-[#0A0A0A]',
-    },
-    {
-      label: 'Disponibles',
-      value: stats.available_vehicles,
-      icon: CheckCircle2,
-      iconCls: 'bg-emerald-50 text-[#046C4E]',
+      iconCls: 'bg-slate-200/70 text-[#0A0A0A]',
     },
     {
       label: 'Réservées',
       value: stats.reserved_vehicles ?? 0,
       icon: CalendarCheck,
-      iconCls: 'bg-amber-50 text-amber-600',
+      iconCls: 'bg-amber-50 text-amber-700',
     },
     {
       label: 'Louées',
       value: stats.rented_vehicles,
       icon: KeyRound,
-      iconCls: 'bg-teal-50 text-teal-600',
+      iconCls: 'bg-teal-50 text-teal-700',
     },
     {
       label: 'En maintenance',
       value: stats.maintenance_vehicles,
       icon: Wrench,
-      iconCls: 'bg-orange-50 text-orange-500',
+      iconCls: 'bg-orange-50 text-orange-700',
     },
     {
       label: 'Réservations au total',
       value: stats.total_reservations,
       icon: ClipboardList,
-      iconCls: 'bg-slate-100 text-slate-700',
+      iconCls: 'bg-slate-200/70 text-slate-700',
     },
     {
       label: 'En attente',
       value: stats.pending_reservations,
       icon: Clock,
-      iconCls: 'bg-amber-50 text-amber-500',
+      iconCls: 'bg-amber-50 text-amber-700',
     },
     {
       label: 'Confirmées',
@@ -179,39 +203,37 @@ export function DashboardOverview({
       label: 'Locations en cours',
       value: stats.ongoing_reservations,
       icon: Activity,
-      iconCls: 'bg-teal-50 text-teal-600',
+      iconCls: 'bg-teal-50 text-teal-700',
     },
     {
       label: 'Terminées',
       value: stats.completed_reservations,
       icon: CheckCircle2,
-      iconCls: 'bg-slate-100 text-slate-600',
+      iconCls: 'bg-slate-200/70 text-slate-600',
     },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Header matching screenshot */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] tracking-tight">
           Vue d&apos;ensemble
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          {renderBrandGold('Bon retour, BN.LOC Admin — Fleet, bookings and revenue at a glance.', 'BN.LOC', 'text-[#B9932C] font-bold')}
+        <p className="text-sm text-slate-800 mt-1">
+          {renderBrandGold('Bon retour, BN.LOC Admin — Fleet, bookings and revenue at a glance.', 'BN.LOC', 'text-[#6E510D] font-bold')}
         </p>
       </div>
 
-      {/* 11 KPI Cards: 10 white cards + Deep Navy Revenu mensuel card with Gold value */}
       <div
         data-testid="dashboard-kpis"
         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4"
       >
-        {whiteKpiCards.map((card) => {
+        {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
             <div
               key={card.label}
-              className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 flex flex-col justify-between gap-3.5"
+              className="bg-[#FAFAFA] rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors p-4 flex flex-col justify-between gap-3.5"
             >
               <div className="flex items-center gap-2.5">
                 <div
@@ -235,26 +257,23 @@ export function DashboardOverview({
           );
         })}
 
-        {/* 11th Card: Deep Navy Revenu mensuel with Gold value */}
-        <div className="col-span-2 sm:col-span-2 lg:col-span-2 bg-[#0A0A0A] rounded-2xl shadow-md p-4 flex flex-col justify-between gap-3.5 text-white">
+        <div className="col-span-2 sm:col-span-3 lg:col-span-3 bg-[#0A0A0A] rounded-2xl border border-[#D9B44A]/45 shadow-xs p-4 flex flex-col justify-between gap-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#D9B44A]/20 text-[#D9B44A] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[#D9B44A]/15 text-[#D9B44A] flex items-center justify-center shrink-0">
               <Banknote className="w-4 h-4" />
             </div>
             <span className="text-xs font-medium text-slate-300 leading-tight">
               Revenu mensuel
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-[#D9B44A] tabular-nums whitespace-nowrap">
+          <div className="text-xl sm:text-2xl font-extrabold text-emerald-400 tabular-nums whitespace-nowrap">
             {formatMAD(stats.monthly_revenue, 'fr')}
           </div>
         </div>
       </div>
 
-      {/* Charts Row matching screenshot */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Monthly Reservations Bar Chart (Emerald Bars) */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
+        <div className="bg-[#FAFAFA] rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
           <h2 className="text-sm font-bold text-[#0A0A0A] mb-5">
             Réservations – 6 derniers mois
           </h2>
@@ -265,7 +284,7 @@ export function DashboardOverview({
                 data={monthly_reservations}
                 margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
                 <XAxis
                   dataKey="label"
                   tick={{ fill: '#64748B', fontSize: 12 }}
@@ -279,16 +298,21 @@ export function DashboardOverview({
                   tickLine={false}
                 />
                 <Tooltip
+                  cursor={{ fill: 'rgba(4, 108, 78, 0.06)' }}
                   formatter={(value: any, name: any) =>
                     name === 'bookings'
                       ? [`${value} réservation(s)`, 'Réservations']
                       : [formatMAD(Number(value)), 'Revenu']
                   }
                   contentStyle={{
+                    backgroundColor: '#FFFFFF',
                     borderRadius: '12px',
                     border: '1px solid #E2E8F0',
+                    color: '#0A0A0A',
                     fontSize: '12px',
                   }}
+                  itemStyle={{ color: '#0A0A0A' }}
+                  labelStyle={{ color: '#046C4E', fontWeight: 700 }}
                 />
                 <Bar
                   dataKey="bookings"
@@ -302,8 +326,7 @@ export function DashboardOverview({
           </div>
         </div>
 
-        {/* Reservation Status Doughnut Chart + Horizontal Pill Legend at bottom */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6 flex flex-col justify-between">
+        <div className="bg-[#FAFAFA] rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 flex flex-col justify-between">
           <h2 className="text-sm font-bold text-[#0A0A0A] mb-3">
             Statut des réservations
           </h2>
@@ -320,6 +343,7 @@ export function DashboardOverview({
                   innerRadius={54}
                   outerRadius={82}
                   paddingAngle={2}
+                  stroke="#FAFAFA"
                   isAnimationActive={false}
                 >
                   {(nonZeroStatuses.length > 0 ? nonZeroStatuses : coloredBreakdown).map(
@@ -331,16 +355,18 @@ export function DashboardOverview({
                 <Tooltip
                   formatter={(value: any) => [`${value} réservation(s)`, 'Total']}
                   contentStyle={{
+                    backgroundColor: '#FFFFFF',
                     borderRadius: '12px',
                     border: '1px solid #E2E8F0',
+                    color: '#0A0A0A',
                     fontSize: '12px',
                   }}
+                  itemStyle={{ color: '#0A0A0A' }}
                 />
               </PieChart>
             </ResponsiveContainer>
           </div>
 
-          {/* Horizontal Colored Pill Legend */}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
             {coloredBreakdown.map((item) => {
               const pill = STATUS_PILL[item.status] || STATUS_PILL.pending;
@@ -365,23 +391,21 @@ export function DashboardOverview({
         </div>
       </div>
 
-      {/* Réservations récentes */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#FAFAFA] rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-[#0A0A0A]">
             Réservations récentes
           </h2>
           <button
             type="button"
             onClick={onViewAllReservations}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-[#0A0A0A] text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-[#0A0A0A] text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors"
           >
             Voir toutes les réservations
           </button>
         </div>
 
-        {/* Mobile Tap-Cards */}
-        <div className="md:hidden divide-y divide-slate-100">
+        <div className="md:hidden divide-y divide-slate-200/70">
           {recent_reservations.length === 0 ? (
             <div className="py-10 px-4 text-center text-slate-500 text-sm">
               Aucune réservation enregistrée pour le moment.
@@ -392,7 +416,7 @@ export function DashboardOverview({
               return (
                 <div key={res.id} className="p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-[#0A0A0A]">
+                    <span className="font-mono text-xs font-bold text-[#046C4E]">
                       {res.reference}
                     </span>
                     <span
@@ -419,11 +443,11 @@ export function DashboardOverview({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2">
+                  <div className="flex items-center justify-between text-xs bg-white border border-slate-200 rounded-xl px-3 py-2">
                     <span className="font-mono text-slate-600 tabular-nums">
                       {res.pickup_date} ({res.pickup_time || '10:00'}) → {res.return_date} ({res.return_time || '10:00'})
                     </span>
-                    <span className="font-bold text-[#0A0A0A] tabular-nums">
+                    <span className="font-bold text-[#046C4E] tabular-nums">
                       {formatMAD(res.total_price, 'fr')}
                     </span>
                   </div>
@@ -434,7 +458,7 @@ export function DashboardOverview({
                         type="button"
                         disabled={quickBusyId === res.id}
                         onClick={() => handleQuickConfirm(res.id)}
-                        className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Check className="w-4 h-4" />
                         Confirmer
@@ -443,7 +467,7 @@ export function DashboardOverview({
                     <button
                       type="button"
                       onClick={() => onOpenReservation(res.id)}
-                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-[#0A0A0A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-[#0A0A0A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <Eye className="w-4 h-4" />
                       Détails
@@ -455,11 +479,10 @@ export function DashboardOverview({
           )}
         </div>
 
-        {/* Desktop Table matching screenshot */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-100 text-xs font-semibold text-slate-500">
+              <tr className="bg-slate-100/80 border-b border-slate-200 text-xs font-semibold text-slate-500">
                 <th className="py-3 px-5">Référence</th>
                 <th className="py-3 px-4">Client</th>
                 <th className="py-3 px-4">Voiture</th>
@@ -468,7 +491,7 @@ export function DashboardOverview({
                 <th className="py-3 px-5">Statut</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-slate-200/70 text-xs">
               {recent_reservations.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-500 text-sm">
@@ -482,16 +505,16 @@ export function DashboardOverview({
                     <tr
                       key={res.id}
                       onClick={() => onOpenReservation(res.id)}
-                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                      className="hover:bg-white transition-colors cursor-pointer"
                     >
-                      <td className="py-3 px-5 font-mono font-bold text-[#0A0A0A] whitespace-nowrap">
+                      <td className="py-3 px-5 font-mono font-bold text-[#046C4E] whitespace-nowrap">
                         {res.reference}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="font-semibold text-[#0A0A0A] text-xs leading-tight">
                           {res.customer_name}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-slate-500 mt-0.5">
                           {res.customer_phone}
                         </div>
                       </td>
@@ -502,7 +525,7 @@ export function DashboardOverview({
                             alt={res.vehicle_name || 'Véhicule'}
                             className="w-11 h-7 rounded-md object-cover border border-slate-200 shrink-0"
                           />
-                          <span className="font-medium text-slate-800 max-w-[200px] truncate">
+                          <span className="font-medium text-slate-700 max-w-[200px] truncate">
                             {res.vehicle_name}
                           </span>
                         </div>

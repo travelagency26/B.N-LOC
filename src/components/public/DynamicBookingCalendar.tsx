@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  Check,
+  ChevronDown,
   Clock,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { Language, TransmissionType, VehicleTransmissionOption } from '../../types/rental';
 import { apiFetch } from '../../lib/api';
 import {
@@ -55,11 +59,24 @@ interface DynamicBookingCalendarProps {
   returnInputId?: string;
   pickupTestId?: string;
   returnTestId?: string;
-  layout?: 'grid-with-times' | 'stacked' | 'hero';
+  pickupError?: string | null;
+  returnError?: string | null;
+  layout?: 'grid-with-times' | 'stacked' | 'hero' | 'journey';
+  datePickerVariant?: 'booking' | 'hero' | 'fleet';
+  renderJourney?: (fields: {
+    pickupDateField: ReactNode;
+    pickupTimeField: ReactNode;
+    returnDateField: ReactNode;
+    returnTimeField: ReactNode;
+    alertsNode: ReactNode;
+  }) => ReactNode;
 }
 
-const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+const TIME_SLOTS_24H: string[] = Array.from({ length: 48 }, (_, idx) => {
+  const hours = Math.floor(idx / 2);
+  const minutes = (idx % 2) * 30;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+});
 
 function formatMinutesToTime24(totalMinutes: number): string {
   const clamped = Math.max(0, Math.min(23 * 60 + 59, totalMinutes));
@@ -68,16 +85,23 @@ function formatMinutesToTime24(totalMinutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+interface FloatingRect {
+  top?: number;
+  bottom?: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+  placement: 'top' | 'bottom';
+}
+
 interface TimePickerFieldProps {
   id: string;
   testId: string;
   label: string;
   value: string;
+  lang: Language;
   onChange: (nextTime: string) => void;
   minMinutesExclusive?: number | null;
-  hoursLabel: string;
-  minutesLabel: string;
-  confirmLabel: string;
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
@@ -88,196 +112,298 @@ function TimePickerField({
   testId,
   label,
   value,
+  lang,
   onChange,
   minMinutesExclusive = null,
-  hoursLabel,
-  minutesLabel,
-  confirmLabel,
   open,
   onToggle,
   onClose,
 }: TimePickerFieldProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const hoursListRef = useRef<HTMLDivElement | null>(null);
-  const minutesListRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const listboxRef = useRef<HTMLDivElement | null>(null);
+  const listboxId = useId();
+  const shouldReduceMotion = useReducedMotion();
 
   const parsed = parseTime24(value) || { hours: 10, minutes: 0 };
   const selectedHour = String(parsed.hours).padStart(2, '0');
   const selectedMinute = String(parsed.minutes).padStart(2, '0');
+  const normalizedValue = `${selectedHour}:${selectedMinute}`;
+
+  const [menuRect, setMenuRect] = useState<FloatingRect | null>(null);
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(0);
+
+  const availableOptions = useMemo(() => {
+    const base = new Set<string>(TIME_SLOTS_24H);
+    base.add(normalizedValue);
+    return Array.from(base)
+      .sort((a, b) => a.localeCompare(b))
+      .filter((slot) => {
+        if (minMinutesExclusive === null || minMinutesExclusive === undefined) return true;
+        const [h, m] = slot.split(':').map(Number);
+        return h * 60 + m > minMinutesExclusive;
+      });
+  }, [normalizedValue, minMinutesExclusive]);
+
+  const computeMenuPosition = useCallback(() => {
+    const triggerEl = triggerRef.current;
+    if (!triggerEl || typeof window === 'undefined') return;
+    const rect = triggerEl.getBoundingClientRect();
+    const gap = 6;
+    const viewportH = window.innerHeight;
+    const viewportW = window.innerWidth;
+    const spaceBelow = viewportH - rect.bottom - gap - 12;
+    const spaceAbove = rect.top - gap - 12;
+    const openUpward = spaceBelow < 140 && spaceAbove > spaceBelow;
+
+    const clampedWidth = Math.min(Math.max(rect.width, 160), viewportW - 24);
+    const clampedLeft = Math.max(12, Math.min(rect.left, viewportW - clampedWidth - 12));
+
+    if (openUpward) {
+      setMenuRect({
+        bottom: viewportH - rect.top + gap,
+        left: clampedLeft,
+        width: clampedWidth,
+        maxHeight: Math.min(224, Math.max(152, spaceAbove)),
+        placement: 'top',
+      });
+    } else {
+      setMenuRect({
+        top: rect.bottom + gap,
+        left: clampedLeft,
+        width: clampedWidth,
+        maxHeight: Math.min(224, Math.max(152, spaceBelow)),
+        placement: 'bottom',
+      });
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    computeMenuPosition();
+
+    const selectedIdx = Math.max(0, availableOptions.indexOf(normalizedValue));
+    setHighlightedIndex(selectedIdx);
+
+    const raf = requestAnimationFrame(() => {
+      const listEl = listboxRef.current;
+      if (!listEl) return;
+      const activeBtn = listEl.querySelector<HTMLElement>('[data-selected="true"]');
+      if (activeBtn) {
+        activeBtn.scrollIntoView({ block: 'center', behavior: 'auto' });
+      }
+    });
+
+    const handleScroll = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      computeMenuPosition();
+    };
+    const handleResize = () => computeMenuPosition();
     const handleOutside = (e: MouseEvent | TouchEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         onClose();
       }
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+        triggerRef.current?.focus();
       }
     };
+
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleResize);
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('touchstart', handleOutside);
     document.addEventListener('keydown', handleKey);
+
     return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleResize);
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [open, onClose]);
+  }, [open, availableOptions, normalizedValue, computeMenuPosition, onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    const hBtn = hoursListRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
-    const mBtn = minutesListRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
-    hBtn?.scrollIntoView({ block: 'center' });
-    mBtn?.scrollIntoView({ block: 'center' });
-  }, [open]);
-
-  const isSlotDisabled = (h: number, m: number): boolean => {
-    if (minMinutesExclusive === null || minMinutesExclusive === undefined) return false;
-    return h * 60 + m <= minMinutesExclusive;
+  const handleSelectOption = (slot: string) => {
+    onChange(slot);
+    onClose();
   };
 
-  const isHourDisabled = (h: number): boolean => {
-    if (minMinutesExclusive === null || minMinutesExclusive === undefined) return false;
-    // Hour is disabled if even hh:59 is <= minMinutesExclusive
-    return h * 60 + 59 <= minMinutesExclusive;
-  };
-
-  const handleSelectHour = (hourStr: string) => {
-    const h = Number(hourStr);
-    if (isHourDisabled(h)) return;
-    let nextM = parsed.minutes;
-    if (isSlotDisabled(h, nextM)) {
-      const firstValidMinute = MINUTES_60.findIndex((_, idx) => !isSlotDisabled(h, idx));
-      nextM = firstValidMinute >= 0 ? firstValidMinute : 0;
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (availableOptions.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!open) {
+        onToggle();
+      } else {
+        setHighlightedIndex((prev) => (prev + 1) % availableOptions.length);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) {
+        onToggle();
+      } else {
+        setHighlightedIndex((prev) => (prev <= 0 ? availableOptions.length - 1 : prev - 1));
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (open) {
+        e.preventDefault();
+        const chosen = availableOptions[highlightedIndex];
+        if (chosen) {
+          handleSelectOption(chosen);
+        }
+      }
+    } else if (e.key === 'Tab' && open) {
+      onClose();
     }
-    onChange(`${hourStr}:${String(nextM).padStart(2, '0')}`);
-  };
-
-  const handleSelectMinute = (minStr: string) => {
-    const m = Number(minStr);
-    if (isSlotDisabled(parsed.hours, m)) return;
-    onChange(`${selectedHour}:${minStr}`);
   };
 
   return (
-    <div ref={containerRef} className={`relative ${open ? 'z-50' : ''}`}>
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-700 mb-1.5">
+    <div ref={containerRef} className="relative">
+      <label
+        htmlFor={id}
+        className="block text-xs font-semibold text-slate-700 mb-1.5"
+      >
         {label}
       </label>
+
       <button
+        ref={triggerRef}
         id={id}
-        type="button"
         data-testid={testId}
-        aria-haspopup="dialog"
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={listboxId}
+        aria-activedescendant={open ? `${listboxId}-opt-${highlightedIndex}` : undefined}
         onClick={onToggle}
-        className={`w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border rounded-xl text-[#0A0A0A] flex items-center justify-between gap-2 focus:outline-none focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20 cursor-pointer transition-colors ${
-          open ? 'border-[#046C4E] ring-2 ring-[#046C4E]/20' : 'border-slate-200'
+        onKeyDown={handleTriggerKeyDown}
+        className={`w-full min-h-[48px] px-3.5 py-2.5 text-sm border rounded-xl bg-white text-[#0A0A0A] text-start flex items-center justify-between gap-2.5 focus:outline-none cursor-pointer transition-all duration-150 ${
+          open
+            ? 'border-[#B9932C] ring-2 ring-[#D9B44A]/25 shadow-[0_6px_18px_-4px_rgba(185,147,44,0.16)]'
+            : 'border-slate-200 hover:border-[#B9932C]/55 focus:border-[#B9932C] focus:ring-2 focus:ring-[#D9B44A]/25'
         }`}
       >
-        <span dir="ltr" className="tabular-nums font-normal text-[#0A0A0A]">
-          {selectedHour}:{selectedMinute}
+        <span className="flex items-center gap-2.5 min-w-0">
+          <Clock
+            className="w-4 h-4 text-[#B9932C] shrink-0"
+            strokeWidth={2.1}
+            aria-hidden="true"
+          />
+          <span
+            dir="ltr"
+            className="font-semibold text-[#0A0A0A] tabular-nums tracking-tight"
+          >
+            {normalizedValue}
+          </span>
         </span>
-        <Clock className="w-4 h-4 text-[#046C4E] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+            open ? 'rotate-180 text-[#B9932C]' : 'text-slate-400'
+          }`}
+          aria-hidden="true"
+        />
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label={label}
-          data-testid={`${testId}-popup`}
-          className="absolute start-0 top-full mt-1.5 z-50 w-[240px] max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-[0_12px_32px_rgba(10,10,10,0.16)] p-3 text-[#0A0A0A]"
-        >
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
-            <span dir="ltr" className="text-sm font-bold text-[#0A0A0A] tabular-nums">
-              {selectedHour}:{selectedMinute}
-            </span>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-2.5 py-1 rounded-lg bg-[#046C4E] hover:bg-[#03543D] text-white text-[11px] font-bold cursor-pointer transition-colors"
-            >
-              {confirmLabel}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2" dir="ltr">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center pb-1">
-                {hoursLabel}
-              </div>
-              <div
-                ref={hoursListRef}
-                className="max-h-44 overflow-y-auto space-y-0.5 pe-0.5"
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && menuRect && (
+              <motion.div
+                ref={menuRef}
+                dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                initial={
+                  shouldReduceMotion
+                    ? { opacity: 1 }
+                    : {
+                        opacity: 0,
+                        y: menuRect.placement === 'top' ? 6 : -6,
+                        scale: 0.98,
+                      }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={
+                  shouldReduceMotion
+                    ? { opacity: 0 }
+                    : {
+                        opacity: 0,
+                        y: menuRect.placement === 'top' ? 6 : -6,
+                        scale: 0.98,
+                      }
+                }
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                style={{
+                  position: 'fixed',
+                  top: menuRect.top,
+                  bottom: menuRect.bottom,
+                  left: menuRect.left,
+                  width: menuRect.width,
+                  zIndex: 35,
+                  transformOrigin:
+                    menuRect.placement === 'top' ? 'bottom center' : 'top center',
+                }}
+                className="rounded-xl bg-[#FFFFFF] border border-slate-200 shadow-[0_10px_28px_-6px_rgba(15,23,42,0.12),0_4px_12px_-2px_rgba(15,23,42,0.06)] overflow-hidden"
               >
-                {HOURS_24.map((hStr) => {
-                  const h = Number(hStr);
-                  const disabled = isHourDisabled(h);
-                  const active = hStr === selectedHour;
-                  return (
-                    <button
-                      key={hStr}
-                      type="button"
-                      data-testid={`${testId}-hour-${hStr}`}
-                      data-selected={active ? 'true' : 'false'}
-                      disabled={disabled}
-                      onClick={() => handleSelectHour(hStr)}
-                      className={`w-full py-1.5 rounded-lg text-xs tabular-nums transition-colors ${
-                        disabled
-                          ? 'text-slate-300 cursor-not-allowed'
-                          : active
-                            ? 'bg-[#046C4E] text-white font-bold cursor-pointer'
-                            : 'bg-slate-50 text-[#0A0A0A] hover:bg-emerald-50 hover:text-[#046C4E] font-medium cursor-pointer'
-                      }`}
-                    >
-                      {hStr}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center pb-1">
-                {minutesLabel}
-              </div>
-              <div
-                ref={minutesListRef}
-                className="max-h-44 overflow-y-auto space-y-0.5 pe-0.5"
-              >
-                {MINUTES_60.map((mStr) => {
-                  const m = Number(mStr);
-                  const disabled = isSlotDisabled(parsed.hours, m);
-                  const active = mStr === selectedMinute;
-                  return (
-                    <button
-                      key={mStr}
-                      type="button"
-                      data-testid={`${testId}-minute-${mStr}`}
-                      data-selected={active ? 'true' : 'false'}
-                      disabled={disabled}
-                      onClick={() => handleSelectMinute(mStr)}
-                      className={`w-full py-1.5 rounded-lg text-xs tabular-nums transition-colors ${
-                        disabled
-                          ? 'text-slate-300 cursor-not-allowed'
-                          : active
-                            ? 'bg-[#046C4E] text-white font-bold cursor-pointer'
-                            : 'bg-slate-50 text-[#0A0A0A] hover:bg-emerald-50 hover:text-[#046C4E] font-medium cursor-pointer'
-                      }`}
-                    >
-                      {mStr}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                <div
+                  ref={listboxRef}
+                  id={listboxId}
+                  role="listbox"
+                  aria-labelledby={id}
+                  data-testid={`${testId}-popup`}
+                  style={{ maxHeight: menuRect.maxHeight }}
+                  className="bn-time-dropdown-scroll overflow-y-auto overscroll-contain p-1.5 space-y-0.5 bg-[#FFFFFF]"
+                >
+                  {availableOptions.map((slot, idx) => {
+                    const isSelected = slot === normalizedValue;
+                    const isHighlighted = idx === highlightedIndex;
+                    return (
+                      <button
+                        key={slot}
+                        id={`${listboxId}-opt-${idx}`}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        data-selected={isSelected ? 'true' : 'false'}
+                        data-testid={`${testId}-option-${slot}`}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        onClick={() => handleSelectOption(slot)}
+                        className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg flex items-center justify-between gap-2.5 text-sm tabular-nums transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9B44A]/45 ${
+                          isSelected
+                            ? 'bg-[#D9B44A] text-[#0A0A0A] font-semibold'
+                            : isHighlighted
+                              ? 'bg-[#FEF7E0] text-[#9A7418] font-medium'
+                              : 'bg-[#FFFFFF] text-[#0A0A0A] font-medium hover:bg-[#FEF7E0] hover:text-[#9A7418]'
+                        }`}
+                      >
+                        <span dir="ltr">{slot}</span>
+                        {isSelected && (
+                          <Check
+                            className="w-4 h-4 text-[#0A0A0A] shrink-0"
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }
@@ -304,11 +430,16 @@ export function DynamicBookingCalendar({
   returnInputId = 'bk-return-date',
   pickupTestId = 'pickup-date-trigger',
   returnTestId = 'return-date-trigger',
+  pickupError = null,
+  returnError = null,
   layout = 'stacked',
+  datePickerVariant,
+  renderJourney,
 }: DynamicBookingCalendarProps) {
   const copy = PUBLIC_COPY[lang].calendar;
   const bookingCopy = PUBLIC_COPY[lang].booking;
   const isHero = layout === 'hero';
+  const resolvedVariant = datePickerVariant ?? (isHero ? 'hero' : 'booking');
   const today = todayISO();
 
   const [openField, setOpenField] = useState<'pickup' | 'return' | 'pickupTime' | 'returnTime' | null>(null);
@@ -391,7 +522,7 @@ export function DynamicBookingCalendar({
   const isConflicting = !loading && (!serverConflict.available || clientHasConflict);
 
   const isDateTimeInvalid =
-    layout === 'grid-with-times' &&
+    (layout === 'grid-with-times' || layout === 'journey') &&
     Boolean(pickupDate && returnDate && pickupTime && returnTime) &&
     !isReturnDateTimeValid(pickupDate, pickupTime, returnDate, returnTime);
 
@@ -402,7 +533,7 @@ export function DynamicBookingCalendar({
   }, [pickupDate, returnDate, pickupTime]);
 
   const ensureValidReturnTimeForSameDay = (pDate: string, rDate: string, pTime: string, rTime: string) => {
-    if (layout !== 'grid-with-times' || pDate !== rDate) return;
+    if ((layout !== 'grid-with-times' && layout !== 'journey') || pDate !== rDate) return;
     if (isReturnDateTimeValid(pDate, pTime, rDate, rTime)) return;
     const pTm = parseTime24(pTime);
     if (!pTm) return;
@@ -418,22 +549,28 @@ export function DynamicBookingCalendar({
   const handlePickupChange = (iso: string) => {
     setReturnPopupError(null);
     if (isHero) {
-      const nextReturn = !returnDate || iso > returnDate ? addDaysISO(iso, 1) : returnDate;
+      const keepReturn = Boolean(returnDate && returnDate >= iso);
+      const nextReturn = keepReturn ? returnDate : '';
       onChangeDates(iso, nextReturn);
+      if (!nextReturn) {
+        setOpenField('return');
+      }
       return;
     }
-    const minEnd = addDaysISO(iso, Math.max(1, minRentalDays));
-    let nextReturn = returnDate;
-    if (!nextReturn || nextReturn < iso || (minRentalDays > 1 && calculateRentalDays(iso, nextReturn)! < minRentalDays)) {
-      nextReturn = minEnd;
-    } else if (nextReturn === iso && minRentalDays >= 1) {
-      nextReturn = minEnd;
-    }
-    if (hasRangeConflict(iso, nextReturn, bookedRanges)) {
-      nextReturn = minEnd;
-    }
+    // Keep user's chosen return date only if it remains valid for the new pickup date; never auto-fill
+    const keepReturn = Boolean(
+      returnDate &&
+        returnDate >= iso &&
+        (calculateRentalDays(iso, returnDate) ?? 0) >= minRentalDays &&
+        !hasRangeConflict(iso, returnDate, bookedRanges)
+    );
+    const nextReturn = keepReturn ? returnDate : '';
     onChangeDates(iso, nextReturn);
-    ensureValidReturnTimeForSameDay(iso, nextReturn, pickupTime, returnTime);
+    if (nextReturn) {
+      ensureValidReturnTimeForSameDay(iso, nextReturn, pickupTime, returnTime);
+    } else {
+      setOpenField('return');
+    }
   };
 
   const validateReturnSelection = (iso: string): boolean => {
@@ -441,9 +578,8 @@ export function DynamicBookingCalendar({
       setReturnPopupError(bookingCopy.errDates);
       return false;
     }
-    if (!isHero) {
-      const effectivePickup = pickupDate || iso;
-      const chosenDays = calculateRentalDays(effectivePickup, iso);
+    if (!isHero && pickupDate) {
+      const chosenDays = calculateRentalDays(pickupDate, iso);
       if (chosenDays === null) {
         setReturnPopupError(bookingCopy.errDates);
         return false;
@@ -452,7 +588,7 @@ export function DynamicBookingCalendar({
         setReturnPopupError(copy.minDaysError(minRentalDays));
         return false;
       }
-      if (pickupDate && hasRangeConflict(pickupDate, iso, bookedRanges)) {
+      if (hasRangeConflict(pickupDate, iso, bookedRanges)) {
         setReturnPopupError(copy.conflictSpanError);
         return false;
       }
@@ -462,11 +598,12 @@ export function DynamicBookingCalendar({
   };
 
   const handleReturnChange = (iso: string) => {
-    const effectivePickup = pickupDate || iso;
     setReturnPopupError(null);
-    onChangeDates(effectivePickup, iso);
-    if (!isHero) {
-      ensureValidReturnTimeForSameDay(effectivePickup, iso, pickupTime, returnTime);
+    onChangeDates(pickupDate, iso);
+    if (pickupDate && !isHero) {
+      ensureValidReturnTimeForSameDay(pickupDate, iso, pickupTime, returnTime);
+    } else if (!pickupDate) {
+      setOpenField('pickup');
     }
   };
 
@@ -498,7 +635,7 @@ export function DynamicBookingCalendar({
 
   const returnMinDate = pickupDate && pickupDate > today ? pickupDate : today;
 
-  const showIndicators = layout === 'grid-with-times';
+  const showIndicators = layout === 'grid-with-times' || layout === 'journey';
 
   const pickupFieldNode = (
     <DatePicker
@@ -518,7 +655,8 @@ export function DynamicBookingCalendar({
         setReturnPopupError(null);
         setOpenField(next ? 'pickup' : null);
       }}
-      variant={isHero ? 'hero' : 'booking'}
+      error={pickupError}
+      variant={resolvedVariant}
       align="start"
       showAvailabilityIndicators={showIndicators}
     />
@@ -534,6 +672,7 @@ export function DynamicBookingCalendar({
       onChange={handleReturnChange}
       onUnavailableSelect={validateReturnSelection}
       popupError={returnPopupError}
+      error={returnError}
       lang={lang}
       minDate={returnMinDate}
       rangeStart={pickupDate}
@@ -544,7 +683,7 @@ export function DynamicBookingCalendar({
         setReturnPopupError(null);
         setOpenField(next ? 'return' : null);
       }}
-      variant={isHero ? 'hero' : 'booking'}
+      variant={resolvedVariant}
       align={isHero ? 'responsive-return' : 'start'}
       showAvailabilityIndicators={showIndicators}
     />
@@ -562,6 +701,79 @@ export function DynamicBookingCalendar({
     );
   }
 
+  if (layout === 'journey' && renderJourney) {
+    const pickupTimeFieldNode = (
+      <TimePickerField
+        id="bk-pickup-time"
+        testId="pickup-time-trigger"
+        label={pickupTimeLabel || bookingCopy.pickupTime}
+        value={pickupTime || '10:00'}
+        lang={lang}
+        onChange={handlePickupTimeSelect}
+        open={openField === 'pickupTime'}
+        onToggle={() => setOpenField((f) => (f === 'pickupTime' ? null : 'pickupTime'))}
+        onClose={() => setOpenField(null)}
+      />
+    );
+
+    const returnTimeFieldNode = (
+      <TimePickerField
+        id="bk-return-time"
+        testId="return-time-trigger"
+        label={returnTimeLabel || bookingCopy.returnTime}
+        value={returnTime || '10:00'}
+        lang={lang}
+        onChange={handleReturnTimeSelect}
+        minMinutesExclusive={sameDayMinReturnMinutes}
+        open={openField === 'returnTime'}
+        onToggle={() => setOpenField((f) => (f === 'returnTime' ? null : 'returnTime'))}
+        onClose={() => setOpenField(null)}
+      />
+    );
+
+    const alertsNode = (
+      <>
+        {isDateTimeInvalid && (
+          <div
+            role="alert"
+            data-testid="calendar-datetime-alert"
+            className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+            <span>{bookingCopy.errDateTime}</span>
+          </div>
+        )}
+
+        {isConflicting && (
+          <div
+            role="alert"
+            data-testid="calendar-conflict-alert"
+            className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+            <span>
+              {serverConflict.reason === 'maintenance_overlap'
+                ? bookingCopy.maintenanceConflict
+                : bookingCopy.reservationConflict}
+            </span>
+          </div>
+        )}
+      </>
+    );
+
+    return (
+      <div className="space-y-3" data-testid="dynamic-booking-calendar">
+        {renderJourney({
+          pickupDateField: pickupFieldNode,
+          pickupTimeField: pickupTimeFieldNode,
+          returnDateField: returnFieldNode,
+          returnTimeField: returnTimeFieldNode,
+          alertsNode,
+        })}
+      </div>
+    );
+  }
+
   if (layout === 'grid-with-times') {
     return (
       <div className="space-y-3" data-testid="dynamic-booking-calendar">
@@ -572,10 +784,8 @@ export function DynamicBookingCalendar({
             testId="pickup-time-trigger"
             label={pickupTimeLabel || bookingCopy.pickupTime}
             value={pickupTime || '10:00'}
+            lang={lang}
             onChange={handlePickupTimeSelect}
-            hoursLabel={bookingCopy.hoursLabel}
-            minutesLabel={bookingCopy.minutesLabel}
-            confirmLabel={bookingCopy.confirmTimeLabel}
             open={openField === 'pickupTime'}
             onToggle={() => setOpenField((f) => (f === 'pickupTime' ? null : 'pickupTime'))}
             onClose={() => setOpenField(null)}
@@ -586,11 +796,9 @@ export function DynamicBookingCalendar({
             testId="return-time-trigger"
             label={returnTimeLabel || bookingCopy.returnTime}
             value={returnTime || '10:00'}
+            lang={lang}
             onChange={handleReturnTimeSelect}
             minMinutesExclusive={sameDayMinReturnMinutes}
-            hoursLabel={bookingCopy.hoursLabel}
-            minutesLabel={bookingCopy.minutesLabel}
-            confirmLabel={bookingCopy.confirmTimeLabel}
             open={openField === 'returnTime'}
             onToggle={() => setOpenField((f) => (f === 'returnTime' ? null : 'returnTime'))}
             onClose={() => setOpenField(null)}
@@ -601,9 +809,9 @@ export function DynamicBookingCalendar({
           <div
             role="alert"
             data-testid="calendar-datetime-alert"
-            className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2"
+            className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
             <span>{bookingCopy.errDateTime}</span>
           </div>
         )}
@@ -612,9 +820,9 @@ export function DynamicBookingCalendar({
           <div
             role="alert"
             data-testid="calendar-conflict-alert"
-            className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2"
+            className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
             <span>
               {serverConflict.reason === 'maintenance_overlap'
                 ? bookingCopy.maintenanceConflict
@@ -635,9 +843,17 @@ export function DynamicBookingCalendar({
         <div
           role="alert"
           data-testid="calendar-conflict-alert"
-          className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2"
+          className={`p-3 rounded-xl text-xs flex items-start gap-2 border ${
+            resolvedVariant === 'fleet'
+              ? 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
+          }`}
         >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+          <AlertCircle
+            className={`w-4 h-4 shrink-0 mt-0.5 ${
+              resolvedVariant === 'fleet' ? 'text-rose-400' : 'text-rose-500'
+            }`}
+          />
           <span>
             {serverConflict.reason === 'maintenance_overlap'
               ? bookingCopy.maintenanceConflict

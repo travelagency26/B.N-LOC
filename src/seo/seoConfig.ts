@@ -1,9 +1,15 @@
 import type { Language, Vehicle, WebsiteSettings } from '../types/rental';
+import {
+  PUBLIC_COPY,
+  resolveVehicleFuelType,
+  translateCategory,
+  translateFuel,
+  translateTransmission,
+} from '../i18n/publicCopy';
 
 export type PublicRouteKind =
   | 'home'
   | 'car-rental-marrakech'
-  | 'marrakech-airport-car-rental'
   | 'automatic-car-rental-marrakech'
   | 'fleet'
   | 'vehicle'
@@ -28,6 +34,11 @@ export interface BreadcrumbItem {
   path: string;
 }
 
+export interface FaqSchemaItem {
+  q: string;
+  a: string;
+}
+
 export interface SeoMetaPayload {
   title: string;
   description: string;
@@ -35,6 +46,7 @@ export interface SeoMetaPayload {
   canonicalUrl: string;
   ogType: 'website' | 'product';
   ogLocale: string;
+  ogAlternateLocales: string[];
   ogImage: string;
   siteName: string;
   hreflangs: Array<{ hreflang: string; href: string }>;
@@ -43,6 +55,10 @@ export interface SeoMetaPayload {
   summaryText: string;
   schemas: Record<string, unknown>[];
 }
+
+export const CANONICAL_ORIGIN = 'https://www.bnloc.com';
+export const DEFAULT_HERO_IMAGE = '/assets/aistudio/hero_airport_desktop_v2.webp';
+export const DEFAULT_LOGO_IMAGE = '/assets/bnloc-logo-wide-2x.png';
 
 export const SUPPORTED_LANGUAGES: readonly Language[] = ['fr', 'en', 'ar'];
 
@@ -56,12 +72,6 @@ export const STATIC_INDEXABLE_ROUTES: ReadonlyArray<{
   {
     kind: 'car-rental-marrakech',
     basePath: '/car-rental-marrakech',
-    priority: '0.9',
-    changefreq: 'weekly',
-  },
-  {
-    kind: 'marrakech-airport-car-rental',
-    basePath: '/marrakech-airport-car-rental',
     priority: '0.9',
     changefreq: 'weekly',
   },
@@ -127,7 +137,7 @@ export function parseRoutePath(rawPathname: string, fallbackLang: Language = 'fr
 
   if (restPath === '/book' || restPath.startsWith('/book/')) {
     const slug = restSegments[1];
-    const basePath = slug ? `/book/${slug}` : '/book';
+    const basePath = slug ? `/book/${encodeURIComponent(decodeURIComponent(slug))}` : '/book';
     return {
       lang,
       explicitLangInUrl,
@@ -191,20 +201,6 @@ export function parseRoutePath(rawPathname: string, fallbackLang: Language = 'fr
   }
 
   if (
-    restPath === '/marrakech-airport-car-rental' ||
-    restPath === '/location-voiture-aeroport-marrakech'
-  ) {
-    return {
-      lang,
-      explicitLangInUrl,
-      kind: 'marrakech-airport-car-rental',
-      canonicalPath: buildLocalizedPath('/marrakech-airport-car-rental', lang),
-      basePath: '/marrakech-airport-car-rental',
-      indexable: true,
-    };
-  }
-
-  if (
     restPath === '/automatic-car-rental-marrakech' ||
     restPath === '/location-voiture-automatique-marrakech' ||
     restPath === '/automatic-car-rental'
@@ -251,12 +247,74 @@ export function parseRoutePath(rawPathname: string, fallbackLang: Language = 'fr
   };
 }
 
+/**
+ * Returns a canonical redirect target path for legacy/alias/duplicate URLs
+ * (e.g. `/fr/...`, `/flotte`, `/cars/hyundai-tucson-2023`, trailing slashes),
+ * or `null` if the pathname is already canonical.
+ */
+export function getCanonicalRedirectTarget(rawPathname: string): string | null {
+  const cleanPath = rawPathname.split('?')[0].split('#')[0] || '/';
+  const parsed = parseRoutePath(cleanPath, 'fr');
+
+  if (parsed.kind === 'admin' || parsed.kind === 'login') {
+    return null;
+  }
+
+  // Legacy vehicle slug redirect
+  if (
+    parsed.kind === 'vehicle' &&
+    parsed.slug &&
+    parsed.slug.toLowerCase() === 'hyundai-tucson-2023'
+  ) {
+    return buildLocalizedPath('/cars/hyundai-tucson', parsed.lang);
+  }
+
+  // Explicitly prefixed /fr -> canonical French path without /fr
+  if (cleanPath === '/fr' || cleanPath.startsWith('/fr/')) {
+    return parsed.canonicalPath;
+  }
+
+  // Trailing slash normalization or alias path normalization (for known public/book routes)
+  const knownAliases = new Set([
+    '/flotte',
+    '/cars',
+    '/location-voiture-marrakech',
+    '/rent-a-car-marrakech',
+    '/location-voiture-automatique-marrakech',
+    '/automatic-car-rental',
+    '/comment-ca-marche',
+  ]);
+  const stripped = stripTrailingSlash(cleanPath);
+  const segs = stripped.split('/').filter(Boolean);
+  const withoutLang =
+    segs[0] === 'en' || segs[0] === 'ar' || segs[0] === 'fr'
+      ? '/' + segs.slice(1).join('/')
+      : stripped;
+
+  if (knownAliases.has(withoutLang.toLowerCase())) {
+    return parsed.canonicalPath;
+  }
+
+  if (cleanPath.length > 1 && cleanPath.endsWith('/')) {
+    return stripped;
+  }
+
+  return null;
+}
+
 export function resolveAbsoluteUrl(origin: string, maybeRelative: string): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  if (!maybeRelative) return `${cleanOrigin}/assets/aistudio/hero_airport_desktop_v2.webp`;
+  if (!maybeRelative) return `${cleanOrigin}${DEFAULT_HERO_IMAGE}`;
   if (/^https?:\/\//i.test(maybeRelative)) return maybeRelative;
   const pathPart = maybeRelative.startsWith('/') ? maybeRelative : `/${maybeRelative}`;
   return `${cleanOrigin}${pathPart}`;
+}
+
+export function formatVehicleDisplayName(
+  vehicle: Pick<Vehicle, 'name' | 'year'>
+): string {
+  const yearStr = String(vehicle.year);
+  return vehicle.name.includes(yearStr) ? vehicle.name : `${vehicle.name} (${yearStr})`;
 }
 
 export function buildVehicleImageAlt(
@@ -264,14 +322,20 @@ export function buildVehicleImageAlt(
   lang: Language,
   photoIndex?: number
 ): string {
-  const suffix = typeof photoIndex === 'number' && photoIndex > 0 ? ` (${photoIndex + 1})` : '';
+  const suffix = typeof photoIndex === 'number' && photoIndex > 0 ? ` – ${photoIndex + 1}` : '';
+  const nameWithYear = vehicle.name.includes(String(vehicle.year))
+    ? vehicle.name
+    : `${vehicle.name} ${vehicle.year}`;
+  const catLabel = translateCategory(vehicle.category, lang);
+  const transLabel = translateTransmission(vehicle.transmission, lang);
+
   if (lang === 'en') {
-    return `${vehicle.name} ${vehicle.year} ${vehicle.category} ${vehicle.transmission} – Car rental Marrakech | BN.LOC${suffix}`;
+    return `${nameWithYear} (${catLabel}, ${transLabel}) car rental in Marrakech – BN.LOC${suffix}`;
   }
   if (lang === 'ar') {
-    return `${vehicle.name} ${vehicle.year} ${vehicle.category} – كراء السيارات مراكش | BN.LOC${suffix}`;
+    return `${nameWithYear} (${catLabel}، ${transLabel}) لكراء السيارات في مراكش – BN.LOC${suffix}`;
   }
-  return `${vehicle.name} ${vehicle.year} ${vehicle.category} ${vehicle.transmission} – Location de voiture Marrakech | BN.LOC${suffix}`;
+  return `${nameWithYear} (${catLabel}, ${transLabel}) en location à Marrakech – BN.LOC${suffix}`;
 }
 
 function getVehicleLowestDailyPrice(vehicle: Vehicle): number {
@@ -301,6 +365,10 @@ function getOgLocale(lang: Language): string {
   if (lang === 'en') return 'en_US';
   if (lang === 'ar') return 'ar_MA';
   return 'fr_MA';
+}
+
+function getOgAlternateLocales(lang: Language): string[] {
+  return SUPPORTED_LANGUAGES.filter((l) => l !== lang).map(getOgLocale);
 }
 
 function getHomeBreadcrumbLabel(lang: Language): string {
@@ -333,17 +401,17 @@ export function buildOrganizationSchema(
 
   return {
     '@context': 'https://schema.org',
-    '@type': 'CarRental',
+    '@type': ['LocalBusiness', 'CarRental'],
     '@id': `${cleanOrigin}/#organization`,
     name: brandName,
+    description:
+      'Car rental agency in Marrakech, Morocco offering 24/7 Marrakech Menara Airport delivery, hotel and riad delivery, and manual or automatic vehicles.',
     url: cleanOrigin,
-    logo: resolveAbsoluteUrl(
-      cleanOrigin,
-      settings?.logo_url || '/assets/aistudio/bn_loc_logo_black_text_dots_a6826463.png'
-    ),
-    image: resolveAbsoluteUrl(cleanOrigin, '/assets/aistudio/hero_airport_desktop_v2.webp'),
+    logo: resolveAbsoluteUrl(cleanOrigin, settings?.logo_url || DEFAULT_LOGO_IMAGE),
+    image: resolveAbsoluteUrl(cleanOrigin, DEFAULT_HERO_IMAGE),
     telephone: phone,
     email,
+    currenciesAccepted: 'MAD, EUR, USD, GBP',
     ...(priceRange ? { priceRange } : {}),
     address: {
       '@type': 'PostalAddress',
@@ -355,31 +423,62 @@ export function buildOrganizationSchema(
     hasMap: mapsUrl,
     areaServed: [
       { '@type': 'City', name: 'Marrakech' },
+      { '@type': 'Airport', name: 'Marrakech Menara Airport (RAK)' },
       { '@type': 'Country', name: 'Morocco' },
     ],
-    openingHoursSpecification: is247
-      ? [
-          {
-            '@type': 'OpeningHoursSpecification',
-            dayOfWeek: [
-              'Monday',
-              'Tuesday',
-              'Wednesday',
-              'Thursday',
-              'Friday',
-              'Saturday',
-              'Sunday',
-            ],
-            opens: '00:00',
-            closes: '23:59',
-          },
-        ]
-      : undefined,
+    ...(is247
+      ? {
+          openingHoursSpecification: [
+            {
+              '@type': 'OpeningHoursSpecification',
+              dayOfWeek: [
+                'Monday',
+                'Tuesday',
+                'Wednesday',
+                'Thursday',
+                'Friday',
+                'Saturday',
+                'Sunday',
+              ],
+              opens: '00:00',
+              closes: '23:59',
+            },
+          ],
+        }
+      : {}),
     contactPoint: {
       '@type': 'ContactPoint',
       telephone: phone,
+      email,
       contactType: 'reservations',
       availableLanguage: ['French', 'English', 'Arabic'],
+    },
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: 'BN.LOC Car Rental Services in Marrakech',
+      itemListElement: [
+        {
+          '@type': 'Offer',
+          itemOffered: {
+            '@type': 'Service',
+            name: 'Marrakech Menara Airport Car Delivery',
+          },
+        },
+        {
+          '@type': 'Offer',
+          itemOffered: {
+            '@type': 'Service',
+            name: 'Marrakech Hotel & Riad Car Delivery',
+          },
+        },
+        {
+          '@type': 'Offer',
+          itemOffered: {
+            '@type': 'Service',
+            name: 'Manual and Automatic Car Rentals in Marrakech',
+          },
+        },
+      ],
     },
     ...(sameAs.length > 0 ? { sameAs } : {}),
   };
@@ -428,6 +527,22 @@ export function buildBreadcrumbSchema(
   };
 }
 
+export function buildFaqSchema(faqs: FaqSchemaItem[]): Record<string, unknown> | null {
+  if (!faqs || faqs.length === 0) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.a,
+      },
+    })),
+  };
+}
+
 export function buildVehicleSchema(
   origin: string,
   vehicle: Vehicle,
@@ -450,7 +565,14 @@ export function buildVehicleSchema(
         ? vehicle.description_ar || vehicle.description_fr
         : vehicle.description_fr;
 
-  const images = (vehicle.images || []).map((img) => resolveAbsoluteUrl(cleanOrigin, img));
+  const images = (vehicle.images || [])
+    .filter(Boolean)
+    .map((img) => resolveAbsoluteUrl(cleanOrigin, img));
+
+  const transLabel =
+    enabledTrans.length > 1
+      ? enabledTrans.map((t) => translateTransmission(t.transmission, lang)).join(' / ')
+      : translateTransmission(vehicle.transmission, lang);
 
   const offer =
     enabledTrans.length > 1 && price !== maxPrice
@@ -464,6 +586,7 @@ export function buildVehicleSchema(
             ? 'https://schema.org/InStock'
             : 'https://schema.org/OutOfStock',
           url: `${cleanOrigin}${pagePath}`,
+          offeredBy: { '@id': `${cleanOrigin}/#organization` },
         }
       : {
           '@type': 'Offer',
@@ -480,10 +603,8 @@ export function buildVehicleSchema(
     '@context': 'https://schema.org',
     '@type': ['Car', 'Product'],
     '@id': `${cleanOrigin}${pagePath}#vehicle`,
-    name: `${vehicle.name} (${vehicle.year})`,
-    description:
-      description ||
-      buildVehicleImageAlt(vehicle, lang),
+    name: formatVehicleDisplayName(vehicle),
+    description: description || buildVehicleImageAlt(vehicle, lang),
     sku: vehicle.slug,
     brand: {
       '@type': 'Brand',
@@ -491,12 +612,9 @@ export function buildVehicleSchema(
     },
     model: vehicle.model,
     vehicleModelDate: String(vehicle.year),
-    bodyType: vehicle.category,
-    fuelType: vehicle.fuel_type,
-    vehicleTransmission:
-      enabledTrans.length > 1
-        ? enabledTrans.map((t) => t.transmission).join(' / ')
-        : vehicle.transmission,
+    bodyType: translateCategory(vehicle.category, lang),
+    fuelType: translateFuel(resolveVehicleFuelType(vehicle), lang),
+    vehicleTransmission: transLabel,
     seatingCapacity: vehicle.seats,
     numberOfDoors: vehicle.doors || 4,
     image: images.length > 0 ? images : [resolveAbsoluteUrl(cleanOrigin, '')],
@@ -511,22 +629,26 @@ export function buildSeoMetadata(params: {
   settings?: Partial<WebsiteSettings> | null;
   vehicles?: Vehicle[];
   vehicle?: Vehicle | null;
+  faqs?: FaqSchemaItem[];
+  notFound?: boolean;
 }): SeoMetaPayload {
   const cleanOrigin = params.origin.replace(/\/+$/, '');
   const { route, settings } = params;
   const vehicles = params.vehicles || [];
   const brandName = settings?.agency_name?.trim() || 'BN.LOC';
   const lang = route.lang;
-  const defaultOgImage = resolveAbsoluteUrl(
-    cleanOrigin,
-    '/assets/aistudio/hero_airport_desktop_v2.webp'
-  );
+  const defaultOgImage = resolveAbsoluteUrl(cleanOrigin, DEFAULT_HERO_IMAGE);
 
-  // Non-indexable private routes
-  if (!route.indexable) {
-    const title =
-      route.kind === 'admin' || route.kind === 'login'
-        ? `${brandName} – Espace Administration`
+  // Non-indexable private routes or missing vehicle 404
+  if (!route.indexable || params.notFound) {
+    const title = params.notFound
+      ? lang === 'en'
+        ? `Vehicle Not Found | ${brandName}`
+        : lang === 'ar'
+          ? `السيارة غير متوفرة | ${brandName}`
+          : `Véhicule introuvable | ${brandName}`
+      : route.kind === 'admin' || route.kind === 'login'
+        ? `${brandName} – Administration`
         : lang === 'en'
           ? `Complete Your Booking – ${brandName}`
           : lang === 'ar'
@@ -535,11 +657,15 @@ export function buildSeoMetadata(params: {
 
     return {
       title,
-      description: `Réservation et gestion privée ${brandName}.`,
+      description:
+        params.notFound
+          ? `Ce véhicule n'est plus disponible dans notre flotte ${brandName}.`
+          : `Réservation et gestion privée ${brandName}.`,
       robots: 'noindex, nofollow',
       canonicalUrl: `${cleanOrigin}${route.canonicalPath}`,
       ogType: 'website',
       ogLocale: getOgLocale(lang),
+      ogAlternateLocales: [],
       ogImage: defaultOgImage,
       siteName: brandName,
       hreflangs: [],
@@ -577,19 +703,23 @@ export function buildSeoMetadata(params: {
   if (route.kind === 'vehicle' && params.vehicle) {
     const v = params.vehicle;
     const vMin = getVehicleLowestDailyPrice(v);
+    const displayName = formatVehicleDisplayName(v);
+    const transLabel = translateTransmission(v.transmission, lang);
+    const fuelLabel = translateFuel(resolveVehicleFuelType(v), lang);
+
     const vTitle =
       lang === 'en'
-        ? `Rent ${v.name} Marrakech – ${vMin} MAD/day | ${brandName}`
+        ? `Rent ${v.name} in Marrakech – ${vMin} MAD/day | ${brandName}`
         : lang === 'ar'
           ? `كراء ${v.name} مراكش – ${vMin} درهم/يوم | ${brandName}`
           : `Location ${v.name} Marrakech – ${vMin} MAD/j | ${brandName}`;
 
     const vDesc =
       lang === 'en'
-        ? `Book ${v.name} (${v.year}, ${v.transmission}, ${v.fuel_type}) in Marrakech from ${vMin} MAD/day. Marrakech airport & hotel delivery available 24/7 with ${brandName}.`
+        ? `Rent ${displayName} (${transLabel}, ${fuelLabel}, ${v.seats} seats) in Marrakech${vMin ? ` from ${vMin} MAD/day` : ''}. 24/7 airport, hotel & riad delivery with ${brandName}.`
         : lang === 'ar'
-          ? `احجز ${v.name} (${v.year}، ${v.transmission}) في مراكش ابتداءً من ${vMin} درهم/يوم مع توصيل إلى المطار والفندق 24/7 من ${brandName}.`
-          : `Louez ${v.name} (${v.year}, ${v.transmission}, ${v.fuel_type}) à Marrakech dès ${vMin} MAD/jour. Livraison aéroport & hôtel 24h/24 avec ${brandName}.`;
+          ? `احجز ${displayName} (${transLabel}، ${fuelLabel}، ${v.seats} مقاعد) في مراكش ابتداءً من ${vMin} درهم/يوم مع توصيل للمطار والفندق 24/7 من ${brandName}.`
+          : `Louez ${displayName} (${transLabel}, ${fuelLabel}, ${v.seats} places) à Marrakech dès ${vMin} MAD/j. Livraison aéroport Menara, hôtel et riad 24h/24.`;
 
     const breadcrumbs: BreadcrumbItem[] = [
       { name: getHomeBreadcrumbLabel(lang), path: homePath },
@@ -605,6 +735,7 @@ export function buildSeoMetadata(params: {
       canonicalUrl,
       ogType: 'product',
       ogLocale: getOgLocale(lang),
+      ogAlternateLocales: getOgAlternateLocales(lang),
       ogImage: vImg,
       siteName: brandName,
       hreflangs,
@@ -624,93 +755,53 @@ export function buildSeoMetadata(params: {
   let description = '';
   let h1 = '';
   let breadcrumbs: BreadcrumbItem[] = [{ name: getHomeBreadcrumbLabel(lang), path: homePath }];
+  let pageFaqs: FaqSchemaItem[] = params.faqs || [];
 
   switch (route.kind) {
     case 'car-rental-marrakech':
       title =
         lang === 'en'
-          ? `Car Rental Marrakech${fromPriceEn} | ${brandName}`
+          ? `Car Rental Marrakech – Hotel & Riad Delivery | ${brandName}`
           : lang === 'ar'
-            ? `كراء السيارات مراكش${fromPriceAr} | ${brandName}`
-            : `Location Voiture Marrakech${fromPriceFr} | ${brandName}`;
+            ? `كراء السيارات مراكش – توصيل للفنادق | ${brandName}`
+            : `Location Voiture Marrakech – Livraison Hôtel | ${brandName}`;
       description =
         lang === 'en'
-          ? `Rent a car in Marrakech${fromPriceEn} with hotel car delivery Marrakech & transparent MAD pricing. Compact, SUV & automatic cars at ${brandName}.`
+          ? `Book a car in Marrakech${fromPriceEn} with direct hotel or riad delivery. Choose compact, SUV, manual, or automatic rentals with ${brandName}.`
           : lang === 'ar'
-            ? `كراء سيارات في مراكش${fromPriceAr} مع توصيل للفنادق والرياض وأسعار واضحة بالدرهم. سيارات اقتصادية وعائلية وأوتوماتيك لدى ${brandName}.`
-            : `Location de voiture à Marrakech${fromPriceFr} avec livraison hôtel & riad et tarifs clairs en MAD. Citadines, SUV et automatiques chez ${brandName}.`;
+            ? `كراء سيارات في مراكش${fromPriceAr} مع توصيل مباشر للفنادق والرياض وأسعار واضحة بالدرهم لدى ${brandName}.`
+            : `Location de voiture à Marrakech${fromPriceFr} avec livraison à votre hôtel ou riad. Citadines, SUV, boîtes manuelles et automatiques chez ${brandName}.`;
       h1 =
         lang === 'en'
-          ? 'Car Rental Marrakech – Rent a Car Morocco'
+          ? 'Car Rental in Marrakech'
           : lang === 'ar'
-            ? 'كراء السيارات في مراكش – خدمة التوصيل للفنادق والمطار'
-            : 'Location de Voiture Marrakech – Agence BN.LOC';
+            ? 'كراء السيارات في مراكش'
+            : 'Location de Voiture à Marrakech';
       breadcrumbs = [
         { name: getHomeBreadcrumbLabel(lang), path: homePath },
-        {
-          name:
-            lang === 'en'
-              ? 'Car Rental Marrakech'
-              : lang === 'ar'
-                ? 'كراء السيارات مراكش'
-                : 'Location Voiture Marrakech',
-          path: route.canonicalPath,
-        },
-      ];
-      break;
-
-    case 'marrakech-airport-car-rental':
-      title =
-        lang === 'en'
-          ? `Marrakech Airport Car Rental (RAK) 24/7 | ${brandName}`
-          : lang === 'ar'
-            ? `كراء السيارات مطار مراكش المنارة 24/7 | ${brandName}`
-            : `Location Voiture Aéroport Marrakech (RAK) | ${brandName}`;
-      description =
-        lang === 'en'
-          ? `Marrakech airport car rental (RAK) with 24/7 meet & greet, fast handover and transparent MAD pricing. Reserve your car online at ${brandName}.`
-          : lang === 'ar'
-            ? `كراء السيارات في مطار مراكش المنارة مع استقبال 24/7 وتسليم سريع وأسعار واضحة بالدرهم المغربي من ${brandName}.`
-            : `Location de voiture à l'aéroport Marrakech Menara (RAK) 24h/24 avec accueil terminal, remise rapide des clés et tarifs en MAD chez ${brandName}.`;
-      h1 =
-        lang === 'en'
-          ? 'Marrakech Airport Car Rental (RAK)'
-          : lang === 'ar'
-            ? 'كراء السيارات في مطار مراكش المنارة (RAK)'
-            : 'Location de Voiture Aéroport Marrakech Menara';
-      breadcrumbs = [
-        { name: getHomeBreadcrumbLabel(lang), path: homePath },
-        {
-          name:
-            lang === 'en'
-              ? 'Marrakech Airport Car Rental'
-              : lang === 'ar'
-                ? 'مطار مراكش المنارة'
-                : 'Aéroport Marrakech',
-          path: route.canonicalPath,
-        },
+        { name: h1, path: route.canonicalPath },
       ];
       break;
 
     case 'automatic-car-rental-marrakech':
       title =
         lang === 'en'
-          ? `Automatic Car Rental Marrakech | ${brandName}`
+          ? `Automatic Car Rental in Marrakech | ${brandName}`
           : lang === 'ar'
             ? `كراء سيارات أوتوماتيك في مراكش | ${brandName}`
             : `Location Voiture Automatique Marrakech | ${brandName}`;
       description =
         lang === 'en'
-          ? `Book automatic car rental in Marrakech with ${brandName}: SUVs & 7-seater family cars with Marrakech airport and hotel delivery.`
+          ? `Rent an automatic car in Marrakech${fromPriceEn} with ${brandName}. Modern SUVs, sedans, and family cars with 24/7 airport, hotel, and riad delivery.`
           : lang === 'ar'
-            ? `احجز سيارة أوتوماتيك في مراكش مع ${brandName}: سيارات دفع رباعي وعائلية 7 مقاعد مع توصيل للمطار والفندق.`
-            : `Louez une voiture automatique à Marrakech avec ${brandName} : SUV et familiales 7 places avec livraison aéroport et hôtel.`;
+            ? `احجز سيارة أوتوماتيك في مراكش مع ${brandName}: سيارات دفع رباعي وعائلية مع توصيل للمطار والفندق والرياض 24/7.`
+            : `Louez une voiture automatique à Marrakech${fromPriceFr} : SUV, berlines et familiales livrés à l'aéroport ou à votre hôtel par ${brandName}.`;
       h1 =
         lang === 'en'
-          ? 'Automatic Car Rental Marrakech'
+          ? 'Automatic Car Rental in Marrakech'
           : lang === 'ar'
             ? 'كراء سيارات أوتوماتيك في مراكش'
-            : 'Location de Voiture Automatique Marrakech';
+            : 'Location de Voiture Automatique à Marrakech';
       breadcrumbs = [
         { name: getHomeBreadcrumbLabel(lang), path: homePath },
         {
@@ -728,16 +819,16 @@ export function buildSeoMetadata(params: {
     case 'fleet':
       title =
         lang === 'en'
-          ? `Our Fleet – Car Hire Morocco & Marrakech | ${brandName}`
+          ? `Our Car Rental Fleet in Marrakech | ${brandName}`
           : lang === 'ar'
-            ? `أسطول السيارات – كراء السيارات في مراكش | ${brandName}`
-            : `Notre Flotte – Location Voiture Marrakech | ${brandName}`;
+            ? `أسطول السيارات في مراكش | ${brandName}`
+            : `Notre Flotte de Voitures à Marrakech | ${brandName}`;
       description =
         lang === 'en'
-          ? `Browse all ${vehicles.length || ''} available cars at ${brandName} in Marrakech${fromPriceEn}. Filter by automatic, SUV, economy, diesel or petrol.`
+          ? `Browse ${vehicles.length || 'our'} well-maintained cars in Marrakech${fromPriceEn}. Filter by manual or automatic transmission, SUV, economy, and live dates.`
           : lang === 'ar'
-            ? `تصفح أسطول سيارات ${brandName} في مراكش${fromPriceAr}. اختر بين السيارات الاقتصادية والأوتوماتيك والدفع الرباعي.`
-            : `Découvrez toute la flotte ${brandName} à Marrakech${fromPriceFr}. Filtrez par citadine, SUV, automatique, manuelle, diesel ou essence.`;
+            ? `تصفح أسطول سيارات ${brandName} في مراكش${fromPriceAr}. اختر بين السيارات الاقتصادية والأوتوماتيك واليدوية والدفع الرباعي.`
+            : `Comparez les ${vehicles.length || ''} véhicules ${brandName} à Marrakech${fromPriceFr}. Filtrez par boîte manuelle ou automatique, catégorie et disponibilités.`;
       h1 = getFleetBreadcrumbLabel(lang);
       breadcrumbs = [
         { name: getHomeBreadcrumbLabel(lang), path: homePath },
@@ -754,10 +845,10 @@ export function buildSeoMetadata(params: {
             : `Comment Louer une Voiture à Marrakech | ${brandName}`;
       description =
         lang === 'en'
-          ? `Simple 3-step car hire in Marrakech with ${brandName}: choose your dates, select airport or hotel delivery, and pick up your vehicle in minutes.`
+          ? `Book in 3 simple steps: pick your dates, choose airport, hotel, or riad delivery in Marrakech, and get instant confirmation from ${brandName}.`
           : lang === 'ar'
-            ? `خطوات بسيطة لكراء سيارة في مراكش مع ${brandName}: اختر التواريخ ومكان الاستلام بالمطار أو الفندق واحجز في دقائق.`
-            : `Louez votre voiture à Marrakech en 3 étapes avec ${brandName} : dates, livraison aéroport ou hôtel/riad, et remise rapide des clés.`;
+            ? `خطوات بسيطة لكراء سيارة في مراكش مع ${brandName}: اختر التواريخ ومكان الاستلام بالمطار أو الفندق والرياض واحجز في دقائق.`
+            : `Réservez en 3 étapes à Marrakech : choisissez vos dates, le lieu de livraison (aéroport, hôtel ou riad) et confirmez votre voiture avec ${brandName}.`;
       h1 =
         lang === 'en'
           ? `How It Works with ${brandName}`
@@ -784,13 +875,13 @@ export function buildSeoMetadata(params: {
           ? `Contact ${brandName} – Marrakech Car Rental 24/7`
           : lang === 'ar'
             ? `اتصل بـ ${brandName} – كراء السيارات مراكش 24/7`
-            : `Contact ${brandName} – Location Voiture Marrakech`;
+            : `Contact ${brandName} – Agence Location Marrakech 24/7`;
       description =
         lang === 'en'
-          ? `Contact ${brandName} in Marrakech (+212 777882400) via WhatsApp, email or visit Jardins Abrar Mhamid for 24/7 airport & hotel car delivery.`
+          ? `Reach ${brandName} in Marrakech (+212 777882400) by WhatsApp, email, or at our Mhamid office for 24/7 airport, hotel, and riad car delivery.`
           : lang === 'ar'
             ? `تواصل مع ${brandName} في مراكش (+212 777882400) عبر واتساب أو البريد الإلكتروني لتوصيل السيارات للمطار والفنادق 24/7.`
-            : `Contactez ${brandName} à Marrakech (+212 777882400) par WhatsApp, e-mail ou à notre agence Jardins Abrar Mhamid 24h/24 et 7j/7.`;
+            : `Contactez ${brandName} à Marrakech (+212 777882400) via WhatsApp, e-mail ou à Mhamid, Jardins Abrar pour toute livraison aéroport et hôtel 24h/24.`;
       h1 =
         lang === 'en' ? 'Contact Us' : lang === 'ar' ? 'اتصل بنا' : 'Contactez-nous';
       breadcrumbs = [
@@ -803,24 +894,37 @@ export function buildSeoMetadata(params: {
     default:
       title =
         lang === 'en'
-          ? `${brandName} – Car Rental Marrakech & Morocco`
+          ? `${brandName} – Car Rental in Marrakech, Morocco`
           : lang === 'ar'
             ? `${brandName} – كراء السيارات في مراكش والمغرب`
-            : `${brandName} – Location de Voitures Marrakech & Maroc`;
+            : `${brandName} – Location de Voitures à Marrakech & Maroc`;
       description =
         lang === 'en'
-          ? `Car rental Marrakech & Morocco${fromPriceEn}. Marrakech airport car rental (RAK), hotel & riad delivery, automatic & cheap cars at ${brandName}.`
+          ? `Rent a car in Marrakech with ${brandName}${fromPriceEn}. 24/7 Marrakech airport, hotel & riad delivery with manual and automatic cars.`
           : lang === 'ar'
-            ? `كراء السيارات في مراكش والمغرب${fromPriceAr} مع توصيل مجاني لمطار مراكش المنارة والفنادق والرياض لدى ${brandName}.`
-            : `Location de voiture Marrakech & Maroc${fromPriceFr}. Livraison aéroport Marrakech (RAK), hôtel et riad 24h/24 avec ${brandName}.`;
+            ? `كراء السيارات في مراكش والمغرب${fromPriceAr} مع توصيل لمطار مراكش المنارة والفنادق والرياض 24/7 لدى ${brandName}.`
+            : `Louez une voiture à Marrakech avec ${brandName}${fromPriceFr}. Livraison 24h/24 à l'aéroport Menara, hôtel ou riad. Boîte manuelle et automatique.`;
       h1 =
         lang === 'en'
-          ? `Car Rental Marrakech with ${brandName}`
+          ? `Rent a Car in Morocco with ${brandName}`
           : lang === 'ar'
-            ? `كراء السيارات في مراكش مع ${brandName}`
-            : `Location de Voitures à Marrakech avec ${brandName}`;
+            ? `استأجر سيارة في المغرب مع ${brandName}`
+            : `Louez une Voiture au Maroc avec ${brandName}`;
       breadcrumbs = [{ name: getHomeBreadcrumbLabel(lang), path: homePath }];
+      if (pageFaqs.length === 0) {
+        pageFaqs = PUBLIC_COPY[lang].home.faqs;
+      }
       break;
+  }
+
+  const schemas: Record<string, unknown>[] = [
+    orgSchema,
+    websiteSchema,
+    buildBreadcrumbSchema(cleanOrigin, breadcrumbs),
+  ];
+  const faqSchema = buildFaqSchema(pageFaqs);
+  if (faqSchema) {
+    schemas.push(faqSchema);
   }
 
   return {
@@ -830,12 +934,13 @@ export function buildSeoMetadata(params: {
     canonicalUrl,
     ogType: 'website',
     ogLocale: getOgLocale(lang),
+    ogAlternateLocales: getOgAlternateLocales(lang),
     ogImage: defaultOgImage,
     siteName: brandName,
     hreflangs,
     breadcrumbs,
     h1,
     summaryText: description,
-    schemas: [orgSchema, websiteSchema, buildBreadcrumbSchema(cleanOrigin, breadcrumbs)],
+    schemas,
   };
 }

@@ -265,6 +265,7 @@ export interface AdminUser {
 export interface DashboardData {
   stats: {
     total_vehicles: number;
+    published_vehicles?: number;
     total_models?: number;
     available_vehicles: number;
     rented_vehicles: number;

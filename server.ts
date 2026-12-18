@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
 import crypto from 'node:crypto';
@@ -64,6 +65,7 @@ import {
   resolveRequestOrigin,
   shouldHandleSeoHtmlRequest,
 } from './server/seo';
+import { getCanonicalRedirectTarget } from './src/seo/seoConfig';
 
 initDatabase();
 
@@ -258,6 +260,7 @@ function slugify(input: string): string {
 
 const app = express();
 app.set('trust proxy', 1);
+app.use(compression());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -268,8 +271,10 @@ app.use('/api', (_req, res, next) => {
   next();
 });
 
-// Serve uploaded vehicle photos publicly (never serve customer documents publicly!)
-app.use('/uploads/vehicles', express.static(VEHICLE_UPLOADS_DIR));
+// Serve static assets and uploads with caching headers
+app.use('/assets', express.static(path.resolve(process.cwd(), 'public/assets'), { maxAge: '7d' }));
+app.use('/trust-badges', express.static(path.resolve(process.cwd(), 'public/trust-badges')));
+app.use('/uploads/vehicles', express.static(VEHICLE_UPLOADS_DIR, { maxAge: '7d' }));
 
 // ==================== PUBLIC API ====================
 
@@ -934,8 +939,11 @@ app.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
     .prepare(`SELECT COUNT(*) AS c FROM reservations WHERE status = 'ongoing'`)
     .get() as { c: number };
 
+  const publishedVehiclesCount = vehicleRows.filter((r) => Number(r.active ?? 1) === 1).length;
+
   const vStats = {
     total_vehicles: totalVehiclesUnits,
+    published_vehicles: publishedVehiclesCount,
     total_models: vehicleRows.length,
     available_vehicles: availableVehiclesUnits,
     rented_vehicles: Number(ongoingRow.c || 0),
@@ -963,7 +971,7 @@ app.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
     .prepare(
       `SELECT COALESCE(SUM(total_price), 0) AS rev
        FROM reservations
-       WHERE status != 'cancelled' AND strftime('%Y-%m', pickup_date) = ?`
+       WHERE status IN ('confirmed', 'ongoing', 'completed') AND strftime('%Y-%m', pickup_date) = ?`
     )
     .get(currentMonthKey) as { rev: number };
 
@@ -994,7 +1002,7 @@ app.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
     const agg = db
       .prepare(
         `SELECT COUNT(*) AS bookings,
-                COALESCE(SUM(CASE WHEN status != 'cancelled' THEN total_price ELSE 0 END), 0) AS revenue
+                COALESCE(SUM(CASE WHEN status IN ('confirmed', 'ongoing', 'completed') THEN total_price ELSE 0 END), 0) AS revenue
          FROM reservations
          WHERE strftime('%Y-%m', pickup_date) = ?`
       )
@@ -1060,6 +1068,7 @@ app.get('/api/admin/dashboard', requireAdmin, (_req, res) => {
   res.json({
     stats: {
       total_vehicles: Number(vStats.total_vehicles || 0),
+      published_vehicles: Number(vStats.published_vehicles || 0),
       total_models: Number(vStats.total_models || 0),
       available_vehicles: Number(vStats.available_vehicles || 0),
       rented_vehicles: Number(vStats.rented_vehicles || 0),
@@ -1375,6 +1384,21 @@ app.post('/api/admin/vehicles', requireAdmin, (req, res) => {
   const summaryTrans = enabledItems[0].transmission;
   const summaryQty = enabledItems.reduce((s, i) => s + i.total_quantity, 0);
 
+  if (b.featured && b.active !== false) {
+    const featuredCount = (
+      db
+        .prepare('SELECT COUNT(*) as c FROM vehicles WHERE featured = 1 AND active = 1')
+        .get() as { c: number }
+    ).c;
+    if (featuredCount >= 8) {
+      res.status(400).json({
+        error:
+          'Maximum 8 véhicules peuvent être mis en vedette sur la page d’accueil. Désélectionnez-en un autre d’abord.',
+      });
+      return;
+    }
+  }
+
   const images = Array.isArray(b.images) ? b.images : [];
   const createdId = db.transaction(() => {
     const nextOrder =
@@ -1483,6 +1507,23 @@ app.put('/api/admin/vehicles/:id', requireAdmin, (req, res) => {
     totalQuantity = parsedTrans.items
       .filter((t) => t.enabled)
       .reduce((s, t) => s + t.total_quantity, 0);
+  }
+
+  const nextFeatured = Boolean(b.featured ?? current.featured);
+  const nextActive = Boolean(b.active ?? current.active);
+  if (nextFeatured && nextActive && !(current.featured && current.active)) {
+    const featuredCount = (
+      db
+        .prepare('SELECT COUNT(*) as c FROM vehicles WHERE featured = 1 AND active = 1 AND id != ?')
+        .get(id) as { c: number }
+    ).c;
+    if (featuredCount >= 8) {
+      res.status(400).json({
+        error:
+          'Maximum 8 véhicules peuvent être mis en vedette sur la page d’accueil. Désélectionnez-en un autre d’abord.',
+      });
+      return;
+    }
   }
 
   const images = Array.isArray(b.images) ? b.images : current.images;
@@ -2644,45 +2685,50 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
-    const vite = await createViteServer({
+    const viteReady = createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
+    });
+    viteReady.catch((err) => {
+      console.error('Failed to initialize Vite dev server:', err);
     });
 
     app.use(async (req, res, next) => {
       if (!shouldHandleSeoHtmlRequest(req)) {
         return next();
       }
+      let vite: Awaited<typeof viteReady> | null = null;
       try {
-        if (req.path === '/fr' || req.path.startsWith('/fr/')) {
-          const stripped = req.path === '/fr' ? '/' : req.path.slice(3) || '/';
+        const redirectTarget = getCanonicalRedirectTarget(req.path);
+        if (redirectTarget) {
           const qs = req.originalUrl.includes('?')
             ? req.originalUrl.slice(req.originalUrl.indexOf('?'))
             : '';
-          return res.redirect(301, `${stripped}${qs}`);
+          return res.redirect(301, `${redirectTarget}${qs}`);
         }
-        if (/^\/(?:(en|ar)\/)?cars\/hyundai-tucson-2023\/?$/i.test(req.path)) {
-          const targetPath = req.path.replace(/hyundai-tucson-2023\/?$/i, 'hyundai-tucson');
-          const qs = req.originalUrl.includes('?')
-            ? req.originalUrl.slice(req.originalUrl.indexOf('?'))
-            : '';
-          return res.redirect(301, `${targetPath}${qs}`);
-        }
+        vite = await viteReady;
         const indexPath = path.resolve(process.cwd(), 'index.html');
         const rawHtml = fs.readFileSync(indexPath, 'utf-8');
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        const { html, route } = renderSeoHtml(transformed, req, db);
-        if (!route.indexable) {
+        const { html, route, notFound } = renderSeoHtml(transformed, req, db);
+        if (!route.indexable || notFound) {
           res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         }
-        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').end(html);
+        res
+          .status(notFound ? 404 : 200)
+          .setHeader('Content-Type', 'text/html; charset=utf-8')
+          .end(html);
       } catch (err) {
-        vite.ssrFixStacktrace(err as Error);
+        if (vite) vite.ssrFixStacktrace(err as Error);
         next(err);
       }
     });
 
-    app.use(vite.middlewares);
+    app.use((req, res, next) => {
+      viteReady
+        .then((vite) => vite.middlewares(req, res, next))
+        .catch(next);
+    });
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     const distIndexPath = path.join(distDir, 'index.html');
@@ -2691,26 +2737,22 @@ async function startServer() {
       if (!shouldHandleSeoHtmlRequest(req)) {
         return next();
       }
-      if (req.path === '/fr' || req.path.startsWith('/fr/')) {
-        const stripped = req.path === '/fr' ? '/' : req.path.slice(3) || '/';
+      const redirectTarget = getCanonicalRedirectTarget(req.path);
+      if (redirectTarget) {
         const qs = req.originalUrl.includes('?')
           ? req.originalUrl.slice(req.originalUrl.indexOf('?'))
           : '';
-        return res.redirect(301, `${stripped}${qs}`);
-      }
-      if (/^\/(?:(en|ar)\/)?cars\/hyundai-tucson-2023\/?$/i.test(req.path)) {
-        const targetPath = req.path.replace(/hyundai-tucson-2023\/?$/i, 'hyundai-tucson');
-        const qs = req.originalUrl.includes('?')
-          ? req.originalUrl.slice(req.originalUrl.indexOf('?'))
-          : '';
-        return res.redirect(301, `${targetPath}${qs}`);
+        return res.redirect(301, `${redirectTarget}${qs}`);
       }
       const rawHtml = fs.readFileSync(distIndexPath, 'utf-8');
-      const { html, route } = renderSeoHtml(rawHtml, req, db);
-      if (!route.indexable) {
+      const { html, route, notFound } = renderSeoHtml(rawHtml, req, db);
+      if (!route.indexable || notFound) {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       }
-      res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+      res
+        .status(notFound ? 404 : 200)
+        .setHeader('Content-Type', 'text/html; charset=utf-8')
+        .send(html);
     });
   }
 

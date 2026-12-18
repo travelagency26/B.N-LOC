@@ -35,7 +35,7 @@ export default function App() {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center text-white text-sm">
+          <div className="min-h-screen bg-[linear-gradient(90deg,#8399A2,#EEF2F3)] flex items-center justify-center text-slate-800 text-sm">
             Chargement...
           </div>
         }

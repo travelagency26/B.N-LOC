@@ -5,7 +5,6 @@ import {
   CalendarCheck,
   Check,
   ChevronDown,
-  Clock,
   Cog,
   MapPin,
   Plane,
@@ -25,7 +24,6 @@ import { BreadcrumbNav } from './BreadcrumbNav';
 
 export type SeoLandingKind =
   | 'car-rental-marrakech'
-  | 'marrakech-airport-car-rental'
   | 'automatic-car-rental-marrakech';
 
 interface SeoLandingPageProps {
@@ -122,127 +120,6 @@ export function SeoLandingPage({
     const priceLabel = minPriceMad
       ? formatCurrency(minPriceMad, currency, rates, lang)
       : '';
-
-    if (kind === 'marrakech-airport-car-rental') {
-      if (lang === 'en') {
-        return {
-          eyebrow: 'Marrakech Menara Airport (RAK)',
-          h1: 'Marrakech Airport Car Rental',
-          subtitle: `Fast 24/7 meet & greet at Marrakech Menara Airport terminal with transparent MAD pricing${priceLabel ? ` starting from ${priceLabel}/day` : ''}.`,
-          highlights: [
-            {
-              icon: Plane,
-              title: `Airport Handover (${airportFeeText})`,
-              desc: 'Our agent greets you directly outside Marrakech Menara Airport arrivals with your prepared contract and vehicle.',
-            },
-            {
-              icon: Clock,
-              title: '24/7 Flight Tracking',
-              desc: 'Share your flight number when booking so our team adapts to early arrivals or late-night landings at RAK.',
-            },
-            {
-              icon: ShieldCheck,
-              title: 'Clear MAD Rates & Insurance',
-              desc: 'Book online in Moroccan Dirhams with instant reservation reference and flexible insurance options.',
-            },
-          ],
-          fleetHeading: 'Cars Available at Marrakech Airport',
-          fleetSub: 'Pick your compact, economy, SUV, or 7-seater vehicle for immediate Marrakech airport delivery.',
-          faqs: [
-            {
-              q: 'How does Marrakech airport car rental pick-up work?',
-              a: `Select "Aéroport de Marrakech" during online booking and include your flight number. A ${brandName} team member meets you on arrival at Marrakech Menara Airport (RAK).`,
-            },
-            {
-              q: 'What is the fee for Marrakech Menara Airport delivery?',
-              a: `Airport delivery is currently configured at: ${airportFeeText}.`,
-            },
-            {
-              q: 'Can I return my car at a hotel or riad instead of the airport?',
-              a: `Yes, ${brandName} supports separate pickup and return locations across Marrakech Airport, hotels, riads, and the train station.`,
-            },
-          ],
-        };
-      }
-      if (lang === 'ar') {
-        return {
-          eyebrow: 'مطار مراكش المنارة (RAK)',
-          h1: 'كراء السيارات في مطار مراكش المنارة',
-          subtitle: `استقبال سريع 24/7 عند وصولكم إلى مطار مراكش المنارة بأسعار واضحة بالدرهم${priceLabel ? ` ابتداءً من ${priceLabel}/يوم` : ''}.`,
-          highlights: [
-            {
-              icon: Plane,
-              title: `التسليم بالمطار (${airportFeeText})`,
-              desc: 'يستقبلكم فريقنا مباشرة أمام بوابة الوصول بمطار مراكش المنارة لتسليم السيارة في دقائق.',
-            },
-            {
-              icon: Clock,
-              title: 'متابعة الرحلات 24/7',
-              desc: 'أدخل رقم رحلتك عند الحجز لتنسيق موعد التسليم بدقة حتى في الرحلات الليلية.',
-            },
-            {
-              icon: ShieldCheck,
-              title: 'أسعار شفافة بالدرهم',
-              desc: 'احجز عبر الإنترنت مع رقم مرجعي فوري وخيارات تأمين متعددة تناسب رحلتك في المغرب.',
-            },
-          ],
-          fleetHeading: 'السيارات المتوفرة في مطار مراكش',
-          fleetSub: 'اختر سيارتك الاقتصادية أو العائلية أو الأوتوماتيك للاستلام مباشرة من المطار.',
-          faqs: [
-            {
-              q: 'كيف يتم استلام السيارة من مطار مراكش المنارة؟',
-              a: `اختر مطار مراكش عند الحجز وأضف رقم الرحلة، وسيكون ممثل ${brandName} في انتظارك عند الوصول.`,
-            },
-            {
-              q: 'ما هي تكلفة التوصيل إلى مطار مراكش؟',
-              a: `خدمة التوصيل للمطار متوفرة حالياً: ${airportFeeText}.`,
-            },
-            {
-              q: 'هل يمكن تسليم السيارة في الفندق أو الرياض عند المغادرة؟',
-              a: `نعم، يمكنك اختيار نقطة استلام مختلفة عن نقطة الإرجاع بين المطار والفنادق ومحطة القطار.`,
-            },
-          ],
-        };
-      }
-      return {
-        eyebrow: 'Aéroport Marrakech Menara (RAK)',
-        h1: 'Location de Voiture Aéroport Marrakech Menara',
-        subtitle: `Accueil personnalisé 24h/24 à la sortie du terminal de Marrakech Menara et remise rapide des clés${priceLabel ? ` dès ${priceLabel}/jour` : ''}.`,
-        highlights: [
-          {
-            icon: Plane,
-            title: `Remise à l'aéroport (${airportFeeText})`,
-            desc: 'Notre agent vous accueille dès votre arrivée à Marrakech Menara (RAK) avec votre véhicule prêt à partir.',
-          },
-          {
-            icon: Clock,
-            title: 'Suivi de vol 24h/24 et 7j/7',
-            desc: 'Indiquez votre numéro de vol lors de la réservation pour garantir une prise en charge même en cas de retard.',
-          },
-          {
-            icon: ShieldCheck,
-            title: 'Tarifs clairs en MAD',
-            desc: 'Réservez en ligne en dirhams marocains avec référence immédiate et formules d’assurance transparentes.',
-          },
-        ],
-        fleetHeading: 'Véhicules disponibles à l’aéroport de Marrakech',
-        fleetSub: 'Choisissez votre citadine, SUV ou familiale pour une livraison directe à Marrakech Menara.',
-        faqs: [
-          {
-            q: 'Comment se déroule la livraison à l’aéroport de Marrakech ?',
-            a: `Sélectionnez « Aéroport de Marrakech » dans le formulaire de réservation et renseignez votre numéro de vol. Un agent ${brandName} vous attend à la sortie du terminal.`,
-          },
-          {
-            q: 'Quel est le tarif de livraison à l’aéroport Marrakech Menara ?',
-            a: `La livraison à l'aéroport est actuellement proposée à : ${airportFeeText}.`,
-          },
-          {
-            q: 'Puis-je restituer le véhicule à mon hôtel ou riad à Marrakech ?',
-            a: `Oui, ${brandName} vous permet de choisir un lieu de retour différent (hôtel, riad, gare ONCF ou agence Mhamid).`,
-          },
-        ],
-      };
-    }
 
     if (kind === 'automatic-car-rental-marrakech') {
       if (lang === 'en') {
@@ -494,16 +371,6 @@ export function SeoLandingPage({
     {
       label:
         lang === 'en'
-          ? 'Marrakech Airport Car Rental'
-          : lang === 'ar'
-            ? 'مطار مراكش المنارة'
-            : 'Aéroport Marrakech (RAK)',
-      path: buildLocalizedPath('/marrakech-airport-car-rental', lang),
-      active: kind === 'marrakech-airport-car-rental',
-    },
-    {
-      label:
-        lang === 'en'
           ? 'Automatic Car Rental'
           : lang === 'ar'
             ? 'سيارات أوتوماتيك'
@@ -659,7 +526,7 @@ export function SeoLandingPage({
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-[#D9B44A]" />
+                  <Check className={`w-3.5 h-3.5 ${item.active ? 'text-white' : 'text-[#D9B44A]'}`} />
                   {item.label}
                 </span>
               </a>
@@ -672,7 +539,7 @@ export function SeoLandingPage({
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="text-center mb-8">
           <GoldDivider />
-          <h2 className="text-2xl font-extrabold text-[#0A0A0A]">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0A0A0A]">
             {lang === 'en'
               ? 'Frequently Asked Questions'
               : lang === 'ar'
@@ -690,7 +557,7 @@ export function SeoLandingPage({
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
                   className="w-full px-5 sm:px-6 py-4 text-start flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors cursor-pointer"
                 >
-                  <h3 className="font-semibold text-sm sm:text-base text-[#0A0A0A]">
+                  <h3 className="font-bold text-sm sm:text-base text-[#0A0A0A]">
                     {faq.q}
                   </h3>
                   <ChevronDown

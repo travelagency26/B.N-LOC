@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PUBLIC_COPY, translateLocation } from './publicCopy';
+import {
+  PUBLIC_COPY,
+  resolveVehicleFuelType,
+  translateFuel,
+  translateLocation,
+} from './publicCopy';
 
 test('translateLocation keeps (text) inside parentheses verbatim across FR, EN, and AR', () => {
   assert.equal(
@@ -70,4 +75,31 @@ test('translateLocation handles English-entered custom names and pure parentheti
   assert.equal(translateLocation('Tangier Airport (TNG)', 'ar'), 'مطار طنجة (TNG)');
   assert.equal(translateLocation('(VIP Only)', 'en'), '(VIP Only)');
   assert.equal(translateLocation('(VIP Only)', 'ar'), '(VIP Only)');
+});
+
+test('resolveVehicleFuelType maps Automatique to Petrol/Essence and Manuelle to Diesel on dual-fuel models without Essence / Diesel', () => {
+  const dualFuelModels = [
+    { name: 'Renault Clio 5', brand: 'Renault', model: 'Clio 5', fuel_type: 'Diesel' },
+    { name: 'Renault Kardian', brand: 'Renault', model: 'Kardian', fuel_type: 'Diesel' },
+    { name: 'Dacia Duster', brand: 'Dacia', model: 'Duster', fuel_type: 'Essence / Diesel' },
+    { name: 'Dacia Sandero', brand: 'Dacia', model: 'Sandero', fuel_type: 'Essence / Diesel' },
+  ];
+
+  for (const car of dualFuelModels) {
+    const manualFuel = resolveVehicleFuelType(car, 'Manuelle');
+    assert.equal(manualFuel, 'Diesel');
+    assert.equal(translateFuel(manualFuel, 'fr'), 'Diesel');
+    assert.equal(translateFuel(manualFuel, 'en'), 'Diesel');
+    assert.equal(translateFuel(manualFuel, 'ar'), 'ديزل');
+
+    const autoFuel = resolveVehicleFuelType(car, 'Automatique');
+    assert.equal(autoFuel, 'Essence');
+    assert.equal(translateFuel(autoFuel, 'fr'), 'Essence');
+    assert.equal(translateFuel(autoFuel, 'en'), 'Petrol');
+    assert.equal(translateFuel(autoFuel, 'ar'), 'بنزين');
+  }
+
+  const peugeot208 = { name: 'Peugeot 208', brand: 'Peugeot', model: '208', fuel_type: 'Diesel' };
+  assert.equal(resolveVehicleFuelType(peugeot208, 'Manuelle'), 'Diesel');
+  assert.equal(translateFuel(resolveVehicleFuelType(peugeot208, 'Manuelle'), 'en'), 'Diesel');
 });

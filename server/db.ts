@@ -32,7 +32,7 @@ db.pragma('foreign_keys = ON');
 export const DEFAULT_SETTINGS: WebsiteSettings = {
   agency_name: 'BN.LOC',
   slogan: 'Location de Voiture',
-  logo_url: '/assets/aistudio/Max_a_keep_logo_as_was__re__1__12b2e2f0.png',
+  logo_url: '/assets/bnloc-logo-wide-2x.png',
   phone: '+212 777882400',
   whatsapp: '+212 777882400',
   email: 'contact@bnloc.com',
@@ -325,6 +325,732 @@ export function initDatabase(): void {
   ensureWhatsappNumberV1();
   ensurePhoneNumberV1();
   ensureHyundaiTucsonSlugV1();
+  ensureValidAssetPathsV1();
+  ensureHyundaiTucson2026UpdateV2();
+  ensurePeugeot2082026UpdateV2();
+  ensureKiaSportage2026UpdateV2();
+  ensureKiaCarnival2026UpdateV2();
+  ensureDaciaLoganRemovedV1();
+  ensureDaciaSandero2024UpdateV2();
+  ensureDaciaDuster2024UpdateV2();
+  ensureRenaultClio52025UpdateV2();
+  ensureRenaultKardian2025UpdateV2();
+  ensureDaciaDusterInteriorPhotoUpdateV3();
+  ensureDualFuelCleanBaseFuelV1();
+  ensureVehiclePhotosRestoredWebpV1();
+}
+
+const HYUNDAI_TUCSON_2026_PHOTOS = [
+  '/assets/aistudio/1_6943f9d7.webp',
+  '/assets/aistudio/2_d92ca47f.webp',
+  '/assets/aistudio/3_42306dae.webp',
+  '/assets/aistudio/4_dfcd3378.webp',
+  '/assets/aistudio/5_c3ce838c.webp',
+  '/assets/aistudio/6_a06f1dcc.webp',
+];
+
+function ensureHyundaiTucson2026UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'hyundai_tucson_2026_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    'Un SUV moderne et spacieux alliant design élégant, excellent confort et technologie avancée. Sa boîte automatique fluide rend chaque trajet agréable, aussi bien en ville que pour explorer le Maroc. Idéal pour les familles et les longs voyages.';
+  const descriptionEn =
+    'A modern and spacious SUV combining elegant design, excellent comfort and advanced technology. Its smooth automatic transmission makes every journey enjoyable, whether driving around the city or exploring Morocco. Ideal for families and long-distance travel.';
+  const descriptionAr =
+    'سيارة دفع رباعي عصرية وواسعة تجمع بين التصميم الأنيق والراحة الفائقة والتكنولوجيا المتطورة. ناقل حركتها الأوتوماتيكي السلس يجعل كل رحلة ممتعة، سواء داخل المدينة أو لاستكشاف المغرب. مثالية للعائلات والرحلات الطويلة.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('hyundai tucson') || bmNorm.includes('hyundai tucson')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2026,
+               transmission = 'Automatique',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(HYUNDAI_TUCSON_2026_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = CASE WHEN transmission = 'Automatique' THEN 1 ELSE 0 END,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('hyundai_tucson_2026_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+const PEUGEOT_208_2026_PHOTOS = [
+  '/assets/aistudio/1_66d7ee6d.webp',
+  '/assets/aistudio/2_cd516270.webp',
+  '/assets/aistudio/3_3374e20d.webp',
+  '/assets/aistudio/4_6170db84.webp',
+  '/assets/aistudio/5_f5b9681e.webp',
+  '/assets/aistudio/6_07facab4.webp',
+];
+
+function ensurePeugeot2082026UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'peugeot_208_2026_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    "Une citadine élégante et compacte offrant une excellente maniabilité, un design moderne et une conduite confortable. Facile à garer et pratique pour les trajets quotidiens, c'est un excellent choix pour découvrir Marrakech et ses environs.";
+  const descriptionEn =
+    'A stylish and compact city car offering excellent manoeuvrability, modern design and comfortable driving. Easy to park and practical for everyday journeys, making it a great choice for discovering Marrakech and its surroundings.';
+  const descriptionAr =
+    'سيارة مدينة أنيقة ومدمجة توفر سهولة ممتازة في المناورة، وتصميماً عصرياً وقيادة مريحة. سهلة الركن وعملية للتنقلات اليومية، مما يجعلها خياراً رائعاً لاكتشاف مراكش ونواحيها.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('peugeot 208') || bmNorm.includes('peugeot 208')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2026,
+               transmission = 'Manuelle',
+               fuel_type = 'Diesel',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(PEUGEOT_208_2026_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = CASE WHEN transmission = 'Manuelle' THEN 1 ELSE 0 END,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('peugeot_208_2026_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+const KIA_SPORTAGE_2026_PHOTOS = [
+  '/assets/aistudio/1_1da87557.webp',
+  '/assets/aistudio/2_a9924350.webp',
+  '/assets/aistudio/3_aa57d55d.webp',
+  '/assets/aistudio/4_dcd4ea56.webp',
+  '/assets/aistudio/5_a3077234.webp',
+  '/assets/aistudio/6_196bf6e2.jpeg',
+];
+
+function ensureKiaSportage2026UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'kia_sportage_2026_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    'Découvrez le confort et la polyvalence avec le Kia Sportage. Ce SUV raffiné offre un intérieur spacieux, un style élégant et une expérience de conduite agréable. Idéal pour les vacances en famille, la conduite en ville et les longs trajets à travers le Maroc.';
+  const descriptionEn =
+    'Discover comfort and versatility with the Kia Sportage. This sophisticated SUV offers a spacious interior, attractive styling and a comfortable driving experience. Perfect for family holidays, city driving and road trips across Morocco.';
+  const descriptionAr =
+    'اكتشف الراحة وتعدد الاستخدامات مع كيا سبورتاج. توفر هذه السيارة الرياضية متعددة الاستخدامات تصميماً جذاباً ومقصورة رحبة وتجربة قيادة مريحة. مثالية لعطلات العائلة والقيادة داخل المدينة والرحلات البرية عبر المغرب.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('kia sportage') || bmNorm.includes('kia sportage')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2026,
+               transmission = 'Automatique',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(KIA_SPORTAGE_2026_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = CASE WHEN transmission = 'Automatique' THEN 1 ELSE 0 END,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('kia_sportage_2026_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+const KIA_CARNIVAL_2026_PHOTOS = [
+  '/assets/aistudio/1_8b2a79ed.webp',
+  '/assets/aistudio/2_dff3b6cb.webp',
+  '/assets/aistudio/3_95ae9ae3.webp',
+  '/assets/aistudio/4_147ed5a5.webp',
+  '/assets/aistudio/5_20da1c49.webp',
+  '/assets/aistudio/6_a61ff43d.webp',
+];
+
+function ensureKiaCarnival2026UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'kia_carnival_2026_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    "Profitez d'un espace généreux et d'un grand confort avec le Kia Carnival, conçu pour les familles et les voyages en groupe. Son habitacle spacieux, son agencement de sièges pratique et sa boîte automatique fluide en font un excellent choix pour les transferts aéroport, les vacances et les longs trajets.";
+  const descriptionEn =
+    'Enjoy spaciousness and comfort with the Kia Carnival, designed for families and group travel. Its generous cabin, practical seating arrangement and smooth automatic transmission make it an excellent choice for airport transfers, holidays and long journeys.';
+  const descriptionAr =
+    'استمتع بالمساحة الواسعة والراحة الفائقة مع كيا كارنيفال المصممة للعائلات ورحلات المجموعات. مقصورتها الرحبة، وترتيب مقاعدها العملي، وناقل حركتها الأوتوماتيكي السلس تجعلها خياراً ممتازاً لتنقلات المطار والعطلات والرحلات الطويلة.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('kia carnival') || bmNorm.includes('kia carnival')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2026,
+               transmission = 'Automatique',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(KIA_CARNIVAL_2026_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = CASE WHEN transmission = 'Automatique' THEN 1 ELSE 0 END,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('kia_carnival_2026_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+function ensureDaciaLoganRemovedV1(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'dacia_logan_removed_v1'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('dacia logan') || bmNorm.includes('dacia logan')) {
+        db.prepare(
+          `UPDATE reservations
+           SET archived_vehicle_name = CASE WHEN archived_vehicle_name = '' THEN ? ELSE archived_vehicle_name END,
+               archived_vehicle_brand = CASE WHEN archived_vehicle_brand = '' THEN ? ELSE archived_vehicle_brand END,
+               vehicle_id = NULL
+           WHERE vehicle_id = ?`
+        ).run(String(row.name || ''), String(row.brand || ''), row.id);
+
+        db.prepare('DELETE FROM maintenance_schedules WHERE vehicle_id = ?').run(row.id);
+        db.prepare('DELETE FROM vehicle_availability WHERE vehicle_id = ?').run(row.id);
+        db.prepare('DELETE FROM vehicle_transmissions WHERE vehicle_id = ?').run(row.id);
+        db.prepare('DELETE FROM vehicles WHERE id = ?').run(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('dacia_logan_removed_v1', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+const DACIA_SANDERO_2024_PHOTOS = [
+  '/assets/aistudio/1_a859ca39.webp',
+  '/assets/aistudio/2_21ca4c5a.webp',
+  '/assets/aistudio/3_753690eb.webp',
+  '/assets/aistudio/4_f22c00a4.webp',
+  '/assets/aistudio/5_f4563623.webp',
+  '/assets/aistudio/6_62f06801.webp',
+];
+
+function ensureDaciaSandero2024UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'dacia_sandero_2024_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    'Une voiture pratique et économique offrant des sièges confortables, un coffre généreux et une prise en main facile. Un choix fiable pour les trajets quotidiens, les visites en ville et les longs voyages à travers le Maroc.';
+  const descriptionEn =
+    'A practical and economical sedan offering comfortable seating, generous luggage space and easy handling. A reliable choice for everyday transportation, city visits and longer journeys throughout Morocco.';
+  const descriptionAr =
+    'سيارة عملية واقتصادية توفر مقاعد مريحة ومساحة أمتعة رحبة وسهولة في القيادة. خيار موثوق للتنقلات اليومية وزيارة المدن والرحلات الطويلة عبر المغرب.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('dacia sandero') || bmNorm.includes('dacia sandero')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2024,
+               transmission = 'Manuelle',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(DACIA_SANDERO_2024_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = CASE WHEN transmission = 'Manuelle' THEN 1 ELSE enabled END,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('dacia_sandero_2024_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+const DACIA_DUSTER_2024_PHOTOS = [
+  '/assets/aistudio/1_d00a6d72.webp',
+  '/assets/aistudio/2_0e077adb.webp',
+  '/assets/aistudio/3_e79767d2.webp',
+  '/assets/aistudio/4_7375ec17.webp',
+  '/assets/aistudio/5555_a6a93f7d.webp',
+  '/assets/aistudio/6_e2b91d9a.webp',
+];
+
+function ensureDaciaDuster2024UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'dacia_duster_2024_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    "Le Dacia Duster est un SUV polyvalent conçu pour le confort et l'aventure. Avec sa position de conduite surélevée, son habitacle spacieux et son design pratique, il est idéal pour explorer les villes marocaines, les routes de campagne et les destinations de montagne.";
+  const descriptionEn =
+    'The Dacia Duster is a versatile SUV built for comfort and adventure. With its elevated driving position, spacious cabin and practical design, it is perfect for exploring Moroccan cities, countryside roads and mountain destinations.';
+  const descriptionAr =
+    'داسيا داستر سيارة دفع رباعي متعددة الاستخدامات صُممت للراحة والمغامرة. بفضل وضعية القيادة المرتفعة ومقصورتها الرحبة وتصميمها العملي، فهي مثالية لاستكشاف المدن المغربية والطرق الريفية والوجهات الجبلية.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('dacia duster') || bmNorm.includes('dacia duster')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2024,
+               transmission = 'Manuelle',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(DACIA_DUSTER_2024_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = 1,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('dacia_duster_2024_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+function ensureDaciaDusterInteriorPhotoUpdateV3(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'dacia_duster_interior_photo_v3'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('dacia duster') || bmNorm.includes('dacia duster')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(JSON.stringify(DACIA_DUSTER_2024_PHOTOS), row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('dacia_duster_interior_photo_v3', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+function ensureDualFuelCleanBaseFuelV1(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'dual_fuel_clean_base_fuel_v1'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model, transmission, fuel_type FROM vehicles ORDER BY id ASC')
+      .all() as Array<{
+      id: number;
+      name: string;
+      brand: string;
+      model: string;
+      transmission: string;
+      fuel_type: string;
+    }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      const isDualFuel =
+        nameNorm.includes('clio 5') ||
+        bmNorm.includes('clio 5') ||
+        nameNorm.includes('kardian') ||
+        bmNorm.includes('kardian') ||
+        nameNorm.includes('duster') ||
+        bmNorm.includes('duster') ||
+        nameNorm.includes('sandero') ||
+        bmNorm.includes('sandero');
+
+      if (isDualFuel || String(row.fuel_type || '').includes('/')) {
+        const cleanFuel = row.transmission === 'Automatique' ? 'Essence' : 'Diesel';
+        db.prepare(
+          `UPDATE vehicles SET fuel_type = ?, updated_at = datetime('now') WHERE id = ?`
+        ).run(cleanFuel, row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('dual_fuel_clean_base_fuel_v1', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+function ensureVehiclePhotosRestoredWebpV1(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'vehicle_photos_restored_webp_v1'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const photoMap: Array<{ tokens: string[]; photos: string[] }> = [
+    { tokens: ['hyundai tucson'], photos: HYUNDAI_TUCSON_2026_PHOTOS },
+    { tokens: ['peugeot 208'], photos: PEUGEOT_208_2026_PHOTOS },
+    { tokens: ['kia sportage'], photos: KIA_SPORTAGE_2026_PHOTOS },
+    { tokens: ['kia carnival'], photos: KIA_CARNIVAL_2026_PHOTOS },
+    { tokens: ['dacia sandero'], photos: DACIA_SANDERO_2024_PHOTOS },
+    { tokens: ['dacia duster'], photos: DACIA_DUSTER_2024_PHOTOS },
+    { tokens: ['renault clio 5', 'clio 5'], photos: RENAULT_CLIO_5_2025_PHOTOS },
+    { tokens: ['renault kardian'], photos: RENAULT_KARDIAN_2025_PHOTOS },
+  ];
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      const match = photoMap.find((m) =>
+        m.tokens.some((tok) => nameNorm.includes(tok) || bmNorm.includes(tok))
+      );
+      if (match) {
+        db.prepare(
+          `UPDATE vehicles SET images_json = ?, updated_at = datetime('now') WHERE id = ?`
+        ).run(JSON.stringify(match.photos), row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('vehicle_photos_restored_webp_v1', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+const RENAULT_CLIO_5_2025_PHOTOS = [
+  '/assets/aistudio/1_e6b65669.webp',
+  '/assets/aistudio/2_b65b144e.webp',
+  '/assets/aistudio/3_8caa62fc.webp',
+  '/assets/aistudio/4_3d36c0d8.webp',
+  '/assets/aistudio/5_d8185810.webp',
+  '/assets/aistudio/6_1b485343.webp',
+];
+
+function ensureRenaultClio52025UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'renault_clio5_2025_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    'Une citadine compacte moderne et confortable alliant style élégant, faible consommation et prise en main facile. La Renault Clio 5 est idéale pour les couples, les petites familles et les voyageurs recherchant une voiture pratique pour la ville et les longs trajets.';
+  const descriptionEn =
+    'A modern and comfortable compact car combining elegant styling, fuel efficiency and easy handling. The Renault Clio 5 is ideal for couples, small families and travellers looking for a practical car for city driving and road trips.';
+  const descriptionAr =
+    'سيارة مدمجة عصرية ومريحة تجمع بين التصميم الأنيق وكفاءة استهلاك الوقود وسهولة القيادة. تُعد رينو كليو 5 مثالية للأزواج والعائلات الصغيرة والمسافرين الباحثين عن سيارة عملية للقيادة داخل المدينة والرحلات البرية.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (
+        nameNorm.includes('renault clio 5') ||
+        nameNorm.includes('clio 5') ||
+        bmNorm.includes('renault clio 5')
+      ) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2025,
+               transmission = 'Manuelle',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(RENAULT_CLIO_5_2025_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = 1,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('renault_clio5_2025_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+const RENAULT_KARDIAN_2025_PHOTOS = [
+  '/assets/aistudio/1_78130ea5.webp',
+  '/assets/aistudio/2_4c285981.webp',
+  '/assets/aistudio/3_521fadd5.webp',
+  '/assets/aistudio/4_e4e5ddb8.webp',
+  '/assets/aistudio/5_f649a6e4.webp',
+  '/assets/aistudio/6_fbe57f98.webp',
+];
+
+function ensureRenaultKardian2025UpdateV2(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'renault_kardian_2025_update_v2'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const descriptionFr =
+    'Découvrez le moderne Renault Kardian, un SUV compact élégant offrant un habitacle confortable, un design contemporain et une polyvalence pratique. Sa position de conduite surélevée et ses dimensions compactes le rendent idéal aussi bien pour la conduite urbaine que pour découvrir le Maroc.';
+  const descriptionEn =
+    'Experience the modern Renault Kardian, a stylish compact SUV offering a comfortable cabin, contemporary design and practical versatility. Its elevated driving position and compact dimensions make it suitable for both urban driving and discovering Morocco.';
+  const descriptionAr =
+    'اكتشف رينو كارديان العصرية، سيارة دفع رباعي مدمجة وأنيقة توفر مقصورة مريحة وتصميماً عصرياً ومرونة عملية. وبفضل وضعية القيادة المرتفعة وأبعادها المدمجة، فهي مثالية للقيادة داخل المدينة ولاكتشاف المغرب.';
+
+  db.transaction(() => {
+    const rows = db
+      .prepare('SELECT id, name, brand, model FROM vehicles ORDER BY id ASC')
+      .all() as Array<{ id: number; name: string; brand: string; model: string }>;
+
+    for (const row of rows) {
+      const nameNorm = normalizeModelToken(row.name || '');
+      const bmNorm = normalizeModelToken(`${row.brand || ''} ${row.model || ''}`);
+      if (nameNorm.includes('renault kardian') || bmNorm.includes('renault kardian')) {
+        db.prepare(
+          `UPDATE vehicles
+           SET year = 2025,
+               transmission = 'Manuelle',
+               description_fr = ?,
+               description_en = ?,
+               description_ar = ?,
+               images_json = ?,
+               updated_at = datetime('now')
+           WHERE id = ?`
+        ).run(
+          descriptionFr,
+          descriptionEn,
+          descriptionAr,
+          JSON.stringify(RENAULT_KARDIAN_2025_PHOTOS),
+          row.id
+        );
+
+        db.prepare(
+          `UPDATE vehicle_transmissions
+           SET images_json = '[]',
+               enabled = 1,
+               updated_at = datetime('now')
+           WHERE vehicle_id = ?`
+        ).run(row.id);
+
+        recomputeVehicleSummaryFromTransmissions(row.id);
+        syncVehicleAvailabilityAndStatus(row.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('renault_kardian_2025_update_v2', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
 }
 
 function ensureHyundaiTucsonSlugV1(): void {
@@ -635,7 +1361,7 @@ function ensureCatalogV2Sync(): void {
       status: 'available',
       license_plate: '62910-B-26',
       featured: 1,
-      images: ['/src/assets/images/car_vw_troc_1795171201192.jpg'],
+      images: ['/src/assets/images/car_hyundai_tucson_1797072283902.jpg'],
     },
     {
       slug: 'mercedes-e-class-200',
@@ -679,7 +1405,7 @@ function ensureCatalogV2Sync(): void {
       status: 'available',
       license_plate: '77501-D-26',
       featured: 0,
-      images: ['/src/assets/images/hero_morocco_luxury_car_1795171193880.jpg'],
+      images: ['/src/assets/images/car_kia_carnival_1797072286298.jpg'],
     },
   ];
 
@@ -2160,18 +2886,14 @@ function ensureFleet8OnlyReplaceV1(): void {
       luggage_capacity: 2,
       license_plate: '21873-B-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_4e239c7b.jpeg',
-        '/assets/aistudio/2_30ac6625.jpeg',
-        '/assets/aistudio/3_e4b7049e.jpeg',
-        '/assets/aistudio/4_6a9f5a97.jpeg',
-        '/assets/aistudio/5_4863a3b1.jpeg',
-        '/assets/aistudio/6_c3313143.jpeg',
-      ],
+      images: RENAULT_CLIO_5_2025_PHOTOS,
       insurance_info: 'Assurance incluse, consommation ultra-économique',
-      description_fr: 'Compacte polyvalente, économique et confortable. Parfaite pour les déplacements urbains et inter-villes au Maroc.',
-      description_en: 'Economical and comfortable compact hatchback—ideal for city and intercity trips across Morocco.',
-      description_ar: 'سيارة مدمجة اقتصادية ومريحة، مثالية للتنقل داخل المدينة وبين المدن المغربية.',
+      description_fr:
+        'Une citadine compacte moderne et confortable alliant style élégant, faible consommation et prise en main facile. La Renault Clio 5 est idéale pour les couples, les petites familles et les voyageurs recherchant une voiture pratique pour la ville et les longs trajets.',
+      description_en:
+        'A modern and comfortable compact car combining elegant styling, fuel efficiency and easy handling. The Renault Clio 5 is ideal for couples, small families and travellers looking for a practical car for city driving and road trips.',
+      description_ar:
+        'سيارة مدمجة عصرية ومريحة تجمع بين التصميم الأنيق وكفاءة استهلاك الوقود وسهولة القيادة. تُعد رينو كليو 5 مثالية للأزواج والعائلات الصغيرة والمسافرين الباحثين عن سيارة عملية للقيادة داخل المدينة والرحلات البرية.',
       manual_price: 300,
       auto_price: 350,
       manual_enabled: true,
@@ -2183,25 +2905,22 @@ function ensureFleet8OnlyReplaceV1(): void {
       name: 'Peugeot 208',
       brand: 'Peugeot',
       model: '208',
-      year: 2024,
+      year: 2026,
       category: 'Compacte',
-      fuel_type: 'Essence',
+      fuel_type: 'Diesel',
       seats: 5,
       doors: 5,
       luggage_capacity: 2,
       license_plate: '29286-E-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_f639f801.jpeg',
-        '/assets/aistudio/2_70bd1715.jpeg',
-        '/assets/aistudio/3_3f1adc6b.jpeg',
-        '/assets/aistudio/4_cb629db6.jpeg',
-        '/assets/aistudio/5_507b4137.jpeg',
-      ],
+      images: PEUGEOT_208_2026_PHOTOS,
       insurance_info: 'Assurance incluse, assistance 24h/24.',
-      description_fr: 'Citadine moderne au design dynamique avec poste de conduite i-Cockpit, disponible en boîte manuelle ou automatique.',
-      description_en: 'Modern dynamic hatchback with Peugeot i-Cockpit, available in both manual and automatic transmissions.',
-      description_ar: 'سيارة مدينة عصرية بتصميم جذاب متوفرة بناقل حركة يدوي أو أوتوماتيكي.',
+      description_fr:
+        "Une citadine élégante et compacte offrant une excellente maniabilité, un design moderne et une conduite confortable. Facile à garer et pratique pour les trajets quotidiens, c'est un excellent choix pour découvrir Marrakech et ses environs.",
+      description_en:
+        'A stylish and compact city car offering excellent manoeuvrability, modern design and comfortable driving. Easy to park and practical for everyday journeys, making it a great choice for discovering Marrakech and its surroundings.',
+      description_ar:
+        'سيارة مدينة أنيقة ومدمجة توفر سهولة ممتازة في المناورة، وتصميماً عصرياً وقيادة مريحة. سهلة الركن وعملية للتنقلات اليومية، مما يجعلها خياراً رائعاً لاكتشاف مراكش ونواحيها.',
       manual_price: 320,
       auto_price: 350,
       manual_enabled: true,
@@ -2215,24 +2934,20 @@ function ensureFleet8OnlyReplaceV1(): void {
       model: 'Kardian',
       year: 2025,
       category: 'SUV',
-      fuel_type: 'Essence',
+      fuel_type: 'Diesel',
       seats: 5,
       doors: 5,
       luggage_capacity: 3,
       license_plate: '31408-E-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_d07138eb.jpg',
-        '/assets/aistudio/2_26254d9b.jpeg',
-        '/assets/aistudio/3_7c9a5935.jpeg',
-        '/assets/aistudio/4_d647c1a8.jpeg',
-        '/assets/aistudio/5_d1e4902a.jpeg',
-        '/assets/aistudio/6_8bbc900c.jpeg',
-      ],
+      images: RENAULT_KARDIAN_2025_PHOTOS,
       insurance_info: 'Assurance responsabilité civile incluse. Options Standard et Premium disponibles.',
-      description_fr: 'Crossover urbain moderne offrant confort de conduite, écran tactile multimédia et agilité sur toutes les routes du Maroc.',
-      description_en: 'Modern urban crossover offering driving comfort, multimedia touchscreen, and agility across Moroccan roads.',
-      description_ar: 'سيارة كروس أوفر عصرية مريحة ومجهزة بشاشة وسائط متعددة ومثالية للتنقل في المغرب.',
+      description_fr:
+        'Découvrez le moderne Renault Kardian, un SUV compact élégant offrant un habitacle confortable, un design contemporain et une polyvalence pratique. Sa position de conduite surélevée et ses dimensions compactes le rendent idéal aussi bien pour la conduite urbaine que pour découvrir le Maroc.',
+      description_en:
+        'Experience the modern Renault Kardian, a stylish compact SUV offering a comfortable cabin, contemporary design and practical versatility. Its elevated driving position and compact dimensions make it suitable for both urban driving and discovering Morocco.',
+      description_ar:
+        'اكتشف رينو كارديان العصرية، سيارة دفع رباعي مدمجة وأنيقة توفر مقصورة مريحة وتصميماً عصرياً ومرونة عملية. وبفضل وضعية القيادة المرتفعة وأبعادها المدمجة، فهي مثالية للقيادة داخل المدينة ولاكتشاف المغرب.',
       manual_price: 380,
       auto_price: 430,
       manual_enabled: true,
@@ -2252,18 +2967,14 @@ function ensureFleet8OnlyReplaceV1(): void {
       luggage_capacity: 4,
       license_plate: '30945-D-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_a4a4e41a.jpeg',
-        '/assets/aistudio/2_eec4e510.jpeg',
-        '/assets/aistudio/3_f27b5640.jpeg',
-        '/assets/aistudio/4_b353894b.jpeg',
-        '/assets/aistudio/5_c54d3741.jpeg',
-        '/assets/aistudio/6_dcaaed9a.jpeg',
-      ],
+      images: DACIA_DUSTER_2024_PHOTOS,
       insurance_info: 'Assurance incluse, idéal routes de l’Atlas et longs trajets',
-      description_fr: 'SUV robuste et polyvalent avec garde au sol généreuse, grand coffre et faible consommation diesel.',
-      description_en: 'Robust and versatile SUV with generous ground clearance, spacious trunk, and efficient diesel economy.',
-      description_ar: 'سيارة دفع رباعي قوية ومتعددة الاستخدامات بمساحة واسعة واقتصاد في استهلاك الوقود.',
+      description_fr:
+        "Le Dacia Duster est un SUV polyvalent conçu pour le confort et l'aventure. Avec sa position de conduite surélevée, son habitacle spacieux et son design pratique, il est idéal pour explorer les villes marocaines, les routes de campagne et les destinations de montagne.",
+      description_en:
+        'The Dacia Duster is a versatile SUV built for comfort and adventure. With its elevated driving position, spacious cabin and practical design, it is perfect for exploring Moroccan cities, countryside roads and mountain destinations.',
+      description_ar:
+        'داسيا داستر سيارة دفع رباعي متعددة الاستخدامات صُممت للراحة والمغامرة. بفضل وضعية القيادة المرتفعة ومقصورتها الرحبة وتصميمها العملي، فهي مثالية لاستكشاف المدن المغربية والطرق الريفية والوجهات الجبلية.',
       manual_price: 400,
       auto_price: 480,
       manual_enabled: true,
@@ -2283,18 +2994,14 @@ function ensureFleet8OnlyReplaceV1(): void {
       luggage_capacity: 3,
       license_plate: '42519-E-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_52f0d41f.jpeg',
-        '/assets/aistudio/2_0844cb0a.jpeg',
-        '/assets/aistudio/3_35bd4677.jpeg',
-        '/assets/aistudio/4_3edad9fd.jpeg',
-        '/assets/aistudio/5_4598e4be.jpeg',
-        '/assets/aistudio/6_041230d2.jpeg',
-      ],
+      images: DACIA_SANDERO_2024_PHOTOS,
       insurance_info: 'Assurance incluse, consommation économique pour ville et longs trajets.',
-      description_fr: 'Citadine polyvalente et économique, appréciée pour sa fiabilité, son confort et son excellent rapport qualité-prix.',
-      description_en: 'Versatile and economical hatchback praised for reliability, comfort, and exceptional value.',
-      description_ar: 'سيارة اقتصادية وعملية تجمع بين الراحة والموثوقية وأفضل قيمة مقابل السعر.',
+      description_fr:
+        'Une voiture pratique et économique offrant des sièges confortables, un coffre généreux et une prise en main facile. Un choix fiable pour les trajets quotidiens, les visites en ville et les longs voyages à travers le Maroc.',
+      description_en:
+        'A practical and economical sedan offering comfortable seating, generous luggage space and easy handling. A reliable choice for everyday transportation, city visits and longer journeys throughout Morocco.',
+      description_ar:
+        'سيارة عملية واقتصادية توفر مقاعد مريحة ومساحة أمتعة رحبة وسهولة في القيادة. خيار موثوق للتنقلات اليومية وزيارة المدن والرحلات الطويلة عبر المغرب.',
       manual_price: 270,
       auto_price: 310,
       manual_enabled: true,
@@ -2306,7 +3013,7 @@ function ensureFleet8OnlyReplaceV1(): void {
       name: 'Hyundai Tucson',
       brand: 'Hyundai',
       model: 'Tucson',
-      year: 2025,
+      year: 2026,
       category: 'SUV',
       fuel_type: 'Diesel',
       seats: 5,
@@ -2314,18 +3021,14 @@ function ensureFleet8OnlyReplaceV1(): void {
       luggage_capacity: 4,
       license_plate: '62910-B-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_1d70bf6e.jpeg',
-        '/assets/aistudio/2_fc527d57.jpeg',
-        '/assets/aistudio/3_474e2144.jpeg',
-        '/assets/aistudio/4_71fe48c4.jpeg',
-        '/assets/aistudio/5_287ea05e.jpeg',
-        '/assets/aistudio/6_35178d69.jpeg',
-      ],
+      images: HYUNDAI_TUCSON_2026_PHOTOS,
       insurance_info: 'Assurance incluse, kilométrage illimité dès 3 jours de location.',
-      description_fr: 'SUV familial moderne offrant un confort autoroutier supérieur, aides à la conduite avancées et grand espace passagers.',
-      description_en: 'Modern family SUV offering superior highway comfort, advanced driver assistance, and generous passenger space.',
-      description_ar: 'سيارة دفع رباعي عائلية حديثة توفر راحة فائقة على الطريق السريع ومساحة رحبة للركاب.',
+      description_fr:
+        'Un SUV moderne et spacieux alliant design élégant, excellent confort et technologie avancée. Sa boîte automatique fluide rend chaque trajet agréable, aussi bien en ville que pour explorer le Maroc. Idéal pour les familles et les longs voyages.',
+      description_en:
+        'A modern and spacious SUV combining elegant design, excellent comfort and advanced technology. Its smooth automatic transmission makes every journey enjoyable, whether driving around the city or exploring Morocco. Ideal for families and long-distance travel.',
+      description_ar:
+        'سيارة دفع رباعي عصرية وواسعة تجمع بين التصميم الأنيق والراحة الفائقة والتكنولوجيا المتطورة. ناقل حركتها الأوتوماتيكي السلس يجعل كل رحلة ممتعة، سواء داخل المدينة أو لاستكشاف المغرب. مثالية للعائلات والرحلات الطويلة.',
       manual_price: 650,
       auto_price: 650,
       manual_enabled: false,
@@ -2337,7 +3040,7 @@ function ensureFleet8OnlyReplaceV1(): void {
       name: 'Kia Carnival',
       brand: 'Kia',
       model: 'Carnival',
-      year: 2024,
+      year: 2026,
       category: 'Familiale',
       fuel_type: 'Diesel',
       seats: 7,
@@ -2345,18 +3048,14 @@ function ensureFleet8OnlyReplaceV1(): void {
       luggage_capacity: 6,
       license_plate: '18175-E-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_c0a40aec.jpeg',
-        '/assets/aistudio/2_3bc89eed.jpeg',
-        '/assets/aistudio/3_2774a88c.jpeg',
-        '/assets/aistudio/4_33e212cc.jpeg',
-        '/assets/aistudio/5_6fd86554.jpeg',
-        '/assets/aistudio/6_f4b9e7a7.jpeg',
-      ],
+      images: KIA_CARNIVAL_2026_PHOTOS,
       insurance_info: 'Assurance passagers incluse, grand monospace VIP.',
-      description_fr: 'Grand monospace haut de gamme à 7 places offrant espace salon, confort grand tourisme et grand coffre.',
-      description_en: 'Executive 7-seater MPV offering lounge-like space, grand-touring comfort, and large luggage capacity.',
-      description_ar: 'سيارة عائلية فاخرة بـ 7 مقاعد توفر مساحة رحبة وراحة فائقة للرحلات والمجموعات.',
+      description_fr:
+        "Profitez d'un espace généreux et d'un grand confort avec le Kia Carnival, conçu pour les familles et les voyages en groupe. Son habitacle spacieux, son agencement de sièges pratique et sa boîte automatique fluide en font un excellent choix pour les transferts aéroport, les vacances et les longs trajets.",
+      description_en:
+        'Enjoy spaciousness and comfort with the Kia Carnival, designed for families and group travel. Its generous cabin, practical seating arrangement and smooth automatic transmission make it an excellent choice for airport transfers, holidays and long journeys.',
+      description_ar:
+        'استمتع بالمساحة الواسعة والراحة الفائقة مع كيا كارنيفال المصممة للعائلات ورحلات المجموعات. مقصورتها الرحبة، وترتيب مقاعدها العملي، وناقل حركتها الأوتوماتيكي السلس تجعلها خياراً ممتازاً لتنقلات المطار والعطلات والرحلات الطويلة.',
       manual_price: 900,
       auto_price: 900,
       manual_enabled: false,
@@ -2368,7 +3067,7 @@ function ensureFleet8OnlyReplaceV1(): void {
       name: 'Kia Sportage',
       brand: 'Kia',
       model: 'Sportage',
-      year: 2025,
+      year: 2026,
       category: 'SUV',
       fuel_type: 'Diesel',
       seats: 5,
@@ -2376,18 +3075,14 @@ function ensureFleet8OnlyReplaceV1(): void {
       luggage_capacity: 4,
       license_plate: '97064-E-26',
       featured: 1,
-      images: [
-        '/assets/aistudio/1_a7e23ada.jpeg',
-        '/assets/aistudio/2_5bb8df75.jpeg',
-        '/assets/aistudio/3_20305582.jpeg',
-        '/assets/aistudio/4_dc190698.jpeg',
-        '/assets/aistudio/5_6b3c40f9.jpeg',
-        '/assets/aistudio/6_1e08fcb4.jpeg',
-      ],
+      images: KIA_SPORTAGE_2026_PHOTOS,
       insurance_info: 'Assurance incluse, kilométrage illimité dès 3 jours.',
-      description_fr: 'SUV familial premium au style affirmé, idéal pour les longs trajets à travers le Maroc dans un confort optimal.',
-      description_en: 'Bold premium family SUV tailored for comfortable long-distance journeys across Morocco.',
-      description_ar: 'سيارة دفع رباعي عائلية فاخرة مثالية للرحلات الطويلة عبر المغرب بأعلى درجات الراحة.',
+      description_fr:
+        'Découvrez le confort et la polyvalence avec le Kia Sportage. Ce SUV raffiné offre un intérieur spacieux, un style élégant et une expérience de conduite agréable. Idéal pour les vacances en famille, la conduite en ville et les longs trajets à travers le Maroc.',
+      description_en:
+        'Discover comfort and versatility with the Kia Sportage. This sophisticated SUV offers a spacious interior, attractive styling and a comfortable driving experience. Perfect for family holidays, city driving and road trips across Morocco.',
+      description_ar:
+        'اكتشف الراحة وتعدد الاستخدامات مع كيا سبورتاج. توفر هذه السيارة الرياضية متعددة الاستخدامات تصميماً جذاباً ومقصورة رحبة وتجربة قيادة مريحة. مثالية لعطلات العائلة والقيادة داخل المدينة والرحلات البرية عبر المغرب.',
       manual_price: 650,
       auto_price: 650,
       manual_enabled: false,
@@ -2605,12 +3300,12 @@ function ensureDaciaDuster6PhotosV1(): void {
   if (already?.value === '1') return;
 
   const DUSTER_PHOTOS = [
-    '/assets/aistudio/1_a4a4e41a.jpeg',
-    '/assets/aistudio/2_eec4e510.jpeg',
-    '/assets/aistudio/3_f27b5640.jpeg',
-    '/assets/aistudio/4_b353894b.jpeg',
-    '/assets/aistudio/5_c54d3741.jpeg',
-    '/assets/aistudio/6_dcaaed9a.jpeg',
+    '/assets/aistudio/1_a4a4e41a.webp',
+    '/assets/aistudio/2_eec4e510.webp',
+    '/assets/aistudio/3_f27b5640.webp',
+    '/assets/aistudio/4_b353894b.webp',
+    '/assets/aistudio/5_c54d3741.webp',
+    '/assets/aistudio/6_dcaaed9a.webp',
   ];
 
   db.transaction(() => {
@@ -2645,12 +3340,12 @@ function ensureDaciaSandero6PhotosV1(): void {
   if (already?.value === '1') return;
 
   const SANDERO_PHOTOS = [
-    '/assets/aistudio/1_52f0d41f.jpeg',
-    '/assets/aistudio/2_0844cb0a.jpeg',
-    '/assets/aistudio/3_35bd4677.jpeg',
-    '/assets/aistudio/4_3edad9fd.jpeg',
-    '/assets/aistudio/5_4598e4be.jpeg',
-    '/assets/aistudio/6_041230d2.jpeg',
+    '/assets/aistudio/1_52f0d41f.webp',
+    '/assets/aistudio/2_0844cb0a.webp',
+    '/assets/aistudio/3_35bd4677.webp',
+    '/assets/aistudio/4_3edad9fd.webp',
+    '/assets/aistudio/5_4598e4be.webp',
+    '/assets/aistudio/6_041230d2.webp',
   ];
 
   db.transaction(() => {
@@ -2685,12 +3380,12 @@ function ensureHyundaiTucson6PhotosV1(): void {
   if (already?.value === '1') return;
 
   const TUCSON_PHOTOS = [
-    '/assets/aistudio/1_1d70bf6e.jpeg',
-    '/assets/aistudio/2_fc527d57.jpeg',
-    '/assets/aistudio/3_474e2144.jpeg',
-    '/assets/aistudio/4_71fe48c4.jpeg',
-    '/assets/aistudio/5_287ea05e.jpeg',
-    '/assets/aistudio/6_35178d69.jpeg',
+    '/assets/aistudio/1_1d70bf6e.webp',
+    '/assets/aistudio/2_fc527d57.webp',
+    '/assets/aistudio/3_474e2144.webp',
+    '/assets/aistudio/4_71fe48c4.webp',
+    '/assets/aistudio/5_287ea05e.webp',
+    '/assets/aistudio/6_35178d69.webp',
   ];
 
   db.transaction(() => {
@@ -2725,12 +3420,12 @@ function ensureKiaCarnival6PhotosV1(): void {
   if (already?.value === '1') return;
 
   const CARNIVAL_PHOTOS = [
-    '/assets/aistudio/1_c0a40aec.jpeg',
-    '/assets/aistudio/2_3bc89eed.jpeg',
-    '/assets/aistudio/3_2774a88c.jpeg',
-    '/assets/aistudio/4_33e212cc.jpeg',
-    '/assets/aistudio/5_6fd86554.jpeg',
-    '/assets/aistudio/6_f4b9e7a7.jpeg',
+    '/assets/aistudio/1_c0a40aec.webp',
+    '/assets/aistudio/2_3bc89eed.webp',
+    '/assets/aistudio/3_2774a88c.webp',
+    '/assets/aistudio/4_33e212cc.webp',
+    '/assets/aistudio/5_6fd86554.webp',
+    '/assets/aistudio/6_f4b9e7a7.webp',
   ];
 
   db.transaction(() => {
@@ -2765,12 +3460,12 @@ function ensureKiaSportage6PhotosV1(): void {
   if (already?.value === '1') return;
 
   const SPORTAGE_PHOTOS = [
-    '/assets/aistudio/1_a7e23ada.jpeg',
-    '/assets/aistudio/2_5bb8df75.jpeg',
-    '/assets/aistudio/3_20305582.jpeg',
-    '/assets/aistudio/4_dc190698.jpeg',
-    '/assets/aistudio/5_6b3c40f9.jpeg',
-    '/assets/aistudio/6_1e08fcb4.jpeg',
+    '/assets/aistudio/1_a7e23ada.webp',
+    '/assets/aistudio/2_5bb8df75.webp',
+    '/assets/aistudio/3_20305582.webp',
+    '/assets/aistudio/4_dc190698.webp',
+    '/assets/aistudio/5_6b3c40f9.webp',
+    '/assets/aistudio/6_1e08fcb4.webp',
   ];
 
   db.transaction(() => {
@@ -2805,11 +3500,11 @@ function ensurePeugeot208PhotosV1(): void {
   if (already?.value === '1') return;
 
   const PEUGEOT_208_PHOTOS = [
-    '/assets/aistudio/1_f639f801.jpeg',
-    '/assets/aistudio/2_70bd1715.jpeg',
-    '/assets/aistudio/3_3f1adc6b.jpeg',
-    '/assets/aistudio/4_cb629db6.jpeg',
-    '/assets/aistudio/5_507b4137.jpeg',
+    '/assets/aistudio/1_f639f801.webp',
+    '/assets/aistudio/2_70bd1715.webp',
+    '/assets/aistudio/3_3f1adc6b.webp',
+    '/assets/aistudio/4_cb629db6.webp',
+    '/assets/aistudio/5_507b4137.webp',
   ];
 
   db.transaction(() => {
@@ -2844,12 +3539,12 @@ function ensureRenaultClio56PhotosV1(): void {
   if (already?.value === '1') return;
 
   const CLIO5_PHOTOS = [
-    '/assets/aistudio/1_4e239c7b.jpeg',
-    '/assets/aistudio/2_30ac6625.jpeg',
-    '/assets/aistudio/3_e4b7049e.jpeg',
-    '/assets/aistudio/4_6a9f5a97.jpeg',
-    '/assets/aistudio/5_4863a3b1.jpeg',
-    '/assets/aistudio/6_c3313143.jpeg',
+    '/assets/aistudio/1_4e239c7b.webp',
+    '/assets/aistudio/2_30ac6625.webp',
+    '/assets/aistudio/3_e4b7049e.webp',
+    '/assets/aistudio/4_6a9f5a97.webp',
+    '/assets/aistudio/5_4863a3b1.webp',
+    '/assets/aistudio/6_c3313143.webp',
   ];
 
   db.transaction(() => {
@@ -2884,12 +3579,12 @@ function ensureRenaultKardian6PhotosV1(): void {
   if (already?.value === '1') return;
 
   const KARDIAN_PHOTOS = [
-    '/assets/aistudio/1_d07138eb.jpg',
-    '/assets/aistudio/2_26254d9b.jpeg',
-    '/assets/aistudio/3_7c9a5935.jpeg',
-    '/assets/aistudio/4_d647c1a8.jpeg',
-    '/assets/aistudio/5_d1e4902a.jpeg',
-    '/assets/aistudio/6_8bbc900c.jpeg',
+    '/assets/aistudio/1_d07138eb.webp',
+    '/assets/aistudio/2_26254d9b.webp',
+    '/assets/aistudio/3_7c9a5935.webp',
+    '/assets/aistudio/4_d647c1a8.webp',
+    '/assets/aistudio/5_d1e4902a.webp',
+    '/assets/aistudio/6_8bbc900c.webp',
   ];
 
   db.transaction(() => {
@@ -2912,6 +3607,171 @@ function ensureRenaultKardian6PhotosV1(): void {
 
     db.prepare(
       `INSERT INTO website_settings (key, value, updated_at) VALUES ('renault_kardian_6_photos_v1', '1', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run();
+  })();
+}
+
+function ensureValidAssetPathsV1(): void {
+  const already = db
+    .prepare("SELECT value FROM website_settings WHERE key = 'valid_asset_paths_v1'")
+    .get() as { value: string } | undefined;
+  if (already?.value === '1') return;
+
+  const MODEL_FALLBACK_IMAGES: Array<{ tokens: string[]; images: string[] }> = [
+    {
+      tokens: ['renault clio', 'clio 5'],
+      images: RENAULT_CLIO_5_2025_PHOTOS,
+    },
+    {
+      tokens: ['peugeot 208'],
+      images: PEUGEOT_208_2026_PHOTOS,
+    },
+    {
+      tokens: ['renault kardian'],
+      images: RENAULT_KARDIAN_2025_PHOTOS,
+    },
+    {
+      tokens: ['dacia duster'],
+      images: DACIA_DUSTER_2024_PHOTOS,
+    },
+    {
+      tokens: ['dacia sandero'],
+      images: DACIA_SANDERO_2024_PHOTOS,
+    },
+    {
+      tokens: ['hyundai tucson'],
+      images: HYUNDAI_TUCSON_2026_PHOTOS,
+    },
+    {
+      tokens: ['kia carnival'],
+      images: KIA_CARNIVAL_2026_PHOTOS,
+    },
+    {
+      tokens: ['kia sportage'],
+      images: KIA_SPORTAGE_2026_PHOTOS,
+    },
+  ];
+
+  const resolveLocalAssetDiskPath = (urlPath: string): string | null => {
+    if (!urlPath.startsWith('/')) return null;
+    if (urlPath.startsWith('/assets/')) {
+      return path.resolve(process.cwd(), 'public', urlPath.slice(1));
+    }
+    if (urlPath.startsWith('/src/assets/')) {
+      return path.resolve(process.cwd(), urlPath.slice(1));
+    }
+    if (urlPath.startsWith('/uploads/vehicles/')) {
+      return path.resolve(process.cwd(), urlPath.slice(1));
+    }
+    return null;
+  };
+
+  const assetExists = (urlPath: string): boolean => {
+    const diskPath = resolveLocalAssetDiskPath(urlPath);
+    if (!diskPath) return true;
+    return fs.existsSync(diskPath);
+  };
+
+  const findModelImages = (name: string, brand: string, model: string): string[] => {
+    const hay = normalizeModelToken(`${name} ${brand} ${model}`);
+    for (const entry of MODEL_FALLBACK_IMAGES) {
+      if (entry.tokens.some((t) => hay.includes(t))) {
+        return entry.images;
+      }
+    }
+    return ['/src/assets/images/car_dacia_duster_1795171236433.jpg'];
+  };
+
+  db.transaction(() => {
+    const logoRow = db
+      .prepare("SELECT value FROM website_settings WHERE key = 'logo_url'")
+      .get() as { value: string } | undefined;
+    if (
+      !logoRow?.value ||
+      logoRow.value === '/assets/aistudio/image_a286fff9.png' ||
+      !assetExists(logoRow.value)
+    ) {
+      db.prepare(
+        `INSERT INTO website_settings (key, value, updated_at) VALUES ('logo_url', '/assets/bnloc-logo-wide-2x.png', datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+      ).run();
+    }
+
+    const vehicleRows = db
+      .prepare('SELECT id, name, brand, model, images_json FROM vehicles')
+      .all() as Array<{ id: number; name: string; brand: string; model: string; images_json: string }>;
+
+    const updateVeh = db.prepare(
+      `UPDATE vehicles SET images_json = ?, updated_at = datetime('now') WHERE id = ?`
+    );
+    const updateTrans = db.prepare(
+      `UPDATE vehicle_transmissions SET images_json = ?, updated_at = datetime('now') WHERE id = ?`
+    );
+
+    for (const v of vehicleRows) {
+      let currentImgs: string[] = [];
+      try {
+        const parsed = JSON.parse(v.images_json || '[]');
+        if (Array.isArray(parsed)) {
+          currentImgs = parsed.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+        }
+      } catch {
+        currentImgs = [];
+      }
+
+      const validImgs = currentImgs.filter(assetExists);
+      const nextImgs = validImgs.length > 0 ? validImgs : findModelImages(v.name, v.brand, v.model);
+      if (JSON.stringify(nextImgs) !== v.images_json) {
+        updateVeh.run(JSON.stringify(nextImgs), v.id);
+      }
+
+      const transRows = db
+        .prepare('SELECT id, images_json FROM vehicle_transmissions WHERE vehicle_id = ?')
+        .all(v.id) as Array<{ id: number; images_json: string }>;
+      for (const tr of transRows) {
+        let tImgs: string[] = [];
+        try {
+          const parsed = JSON.parse(tr.images_json || '[]');
+          if (Array.isArray(parsed)) {
+            tImgs = parsed.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+          }
+        } catch {
+          tImgs = [];
+        }
+        const validTImgs = tImgs.filter(assetExists);
+        if (JSON.stringify(validTImgs) !== tr.images_json) {
+          updateTrans.run(JSON.stringify(validTImgs), tr.id);
+        }
+      }
+    }
+
+    const resRows = db
+      .prepare("SELECT id, vehicle_id, archived_vehicle_image FROM reservations WHERE archived_vehicle_image != ''")
+      .all() as Array<{ id: number; vehicle_id: number | null; archived_vehicle_image: string }>;
+    const updateResImg = db.prepare(
+      `UPDATE reservations SET archived_vehicle_image = ?, updated_at = datetime('now') WHERE id = ?`
+    );
+    for (const r of resRows) {
+      if (!assetExists(r.archived_vehicle_image)) {
+        let fallback = '';
+        if (r.vehicle_id) {
+          const veh = db.prepare('SELECT images_json FROM vehicles WHERE id = ?').get(r.vehicle_id) as { images_json: string } | undefined;
+          if (veh) {
+            try {
+              const arr = JSON.parse(veh.images_json || '[]');
+              if (Array.isArray(arr) && typeof arr[0] === 'string') fallback = arr[0];
+            } catch {
+              // ignore
+            }
+          }
+        }
+        updateResImg.run(fallback, r.id);
+      }
+    }
+
+    db.prepare(
+      `INSERT INTO website_settings (key, value, updated_at) VALUES ('valid_asset_paths_v1', '1', datetime('now'))
        ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
     ).run();
   })();

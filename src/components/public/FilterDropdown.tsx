@@ -104,17 +104,43 @@ export function FilterDropdown<T extends string = string>({
     }
   };
 
+  const getOptionIconColor = (val: string) => {
+    const lower = val.toLowerCase();
+    if (
+      lower.includes('family') ||
+      lower.includes('familiale') ||
+      lower.includes('عائلية')
+    ) {
+      return '#ffffff';
+    }
+    if (lower === 'all' || lower.includes('tous') || lower.includes('toutes')) return '#046146';
+    if (lower.includes('compact') || lower.includes('automatique')) return '#0284c7'; // blue
+    if (lower.includes('suv') || lower.includes('diesel')) return '#ea580c'; // orange
+    if (lower.includes('manual') || lower.includes('manuelle')) return '#64748b'; // grey
+    if (lower.includes('price_asc') || lower.includes('asc')) return '#dc2626'; // red
+    if (lower.includes('price_desc') || lower.includes('desc')) return '#16a34a'; // green
+    if (lower.includes('essence') || lower.includes('petrol') || lower.includes('pétrole')) return '#ca8a04'; // yellow
+    if (lower.includes('hybride') || lower.includes('hybrid') || lower.includes('économique') || lower.includes('economique')) return '#16a34a'; // green
+    if (lower.includes('luxe') || lower.includes('premium')) return '#9333ea'; // purple
+    if (lower.includes('électrique') || lower.includes('electrique')) return '#06b6d4'; // cyan
+    return '#B9932C';
+  };
+
+  const SelectedIcon = selectedOption?.icon;
+  const selectedIconColor = getOptionIconColor(selectedOption?.value || '');
+
   return (
     <div ref={containerRef} className={`relative ${isOpen ? 'z-50' : ''}`}>
       <label
         htmlFor={id}
-        className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1"
+        className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5"
       >
         {label}
       </label>
       <button
         id={id}
         data-testid={testId || id}
+        data-open={isOpen ? 'true' : 'false'}
         type="button"
         role="combobox"
         aria-haspopup="listbox"
@@ -129,16 +155,22 @@ export function FilterDropdown<T extends string = string>({
           setOpen(next);
         }}
         onKeyDown={handleTriggerKeyDown}
-        className={`w-full min-h-[42px] px-3 py-2 text-sm border rounded-xl bg-white text-[#0A0A0A] text-start flex items-center justify-between gap-2 focus:outline-none cursor-pointer transition-colors ${
-          isOpen
-            ? 'border-[#046C4E] ring-2 ring-[#046C4E]/20'
-            : 'border-slate-200 focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20'
-        }`}
+        className="bn-fleet-neu-control w-full min-h-[42px] px-3 py-2 text-sm rounded-xl text-white text-start flex items-center justify-between gap-2 cursor-pointer"
       >
-        <span className="truncate leading-snug">{selectedOption?.label ?? ''}</span>
+        <span className="flex items-center gap-2 min-w-0 flex-1">
+          {SelectedIcon && (
+            <SelectedIcon
+              className="w-4 h-4 shrink-0"
+              style={{ color: selectedIconColor }}
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate leading-snug font-medium text-white">{selectedOption?.label ?? ''}</span>
+        </span>
         <ChevronDown
           className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
-            isOpen ? 'rotate-180' : ''
+            isOpen ? 'rotate-180 text-white' : ''
           }`}
           aria-hidden="true"
         />
@@ -150,12 +182,16 @@ export function FilterDropdown<T extends string = string>({
           role="listbox"
           aria-labelledby={id}
           data-testid={`${testId || id}-listbox`}
-          className="absolute start-0 top-full mt-1.5 z-50 w-full bg-white border border-slate-200 rounded-xl shadow-[0_10px_28px_rgba(10,10,10,0.12)] py-1.5 max-h-[300px] overflow-y-auto"
+          onMouseLeave={() =>
+            setHighlightedIndex(Math.max(0, options.findIndex((o) => o.value === value)))
+          }
+          className="absolute start-0 top-full mt-1.5 z-50 w-full bg-[#161720]/98 backdrop-blur-[16px] border border-white/15 rounded-xl shadow-[0_18px_44px_rgba(0,0,0,0.7)] py-1.5 max-h-[300px] overflow-y-auto"
         >
           {options.map((opt, index) => {
             const isSelected = opt.value === value;
             const isHighlighted = index === highlightedIndex;
             const OptionIcon = opt.icon;
+            const iconColor = getOptionIconColor(opt.value);
 
             return (
               <button
@@ -172,22 +208,23 @@ export function FilterDropdown<T extends string = string>({
                 }}
                 className={`w-full px-4 py-3 text-sm text-start flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#046C4E]/10 text-[#046C4E] font-semibold'
+                    ? 'bg-white/12 text-white font-bold'
                     : isHighlighted
-                      ? 'bg-slate-50 text-[#0A0A0A] font-medium'
-                      : 'text-slate-700 font-medium hover:bg-slate-50'
+                      ? 'bg-white/8 text-slate-100 font-semibold'
+                      : 'text-slate-300 font-medium hover:bg-white/6 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0 flex-1">
                   <OptionIcon
-                    className="w-4 h-4 text-[#046C4E] shrink-0"
-                    strokeWidth={1.75}
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: iconColor }}
+                    strokeWidth={1.85}
                     aria-hidden="true"
                   />
                   <span className="truncate leading-snug">{opt.label}</span>
                 </span>
                 {isSelected && (
-                  <Check className="w-4 h-4 text-[#046C4E] shrink-0" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
                 )}
               </button>
             );

@@ -1,12 +1,19 @@
 import { useEffect } from 'react';
 import type { Vehicle, WebsiteSettings } from '../../types/rental';
-import { buildSeoMetadata, type ParsedRoute } from '../../seo/seoConfig';
+import {
+  CANONICAL_ORIGIN,
+  buildSeoMetadata,
+  type FaqSchemaItem,
+  type ParsedRoute,
+} from '../../seo/seoConfig';
 
 interface SeoHeadManagerProps {
   route: ParsedRoute;
   settings?: Partial<WebsiteSettings> | null;
   vehicles?: Vehicle[];
   vehicle?: Vehicle | null;
+  faqs?: FaqSchemaItem[];
+  notFound?: boolean;
 }
 
 function upsertMetaTag(attrName: 'name' | 'property', attrValue: string, content: string) {
@@ -34,15 +41,24 @@ export function SeoHeadManager({
   settings,
   vehicles = [],
   vehicle = null,
+  faqs,
+  notFound = false,
 }: SeoHeadManagerProps) {
   useEffect(() => {
-    const origin = window.location.origin;
+    const hostname = window.location.hostname.toLowerCase();
+    const origin =
+      hostname === 'bnloc.com' || hostname === 'www.bnloc.com'
+        ? CANONICAL_ORIGIN
+        : window.location.origin;
+
     const meta = buildSeoMetadata({
       origin,
       route,
       settings,
       vehicles,
       vehicle,
+      faqs,
+      notFound,
     });
 
     document.documentElement.lang = route.lang;
@@ -73,6 +89,16 @@ export function SeoHeadManager({
     upsertMetaTag('property', 'og:image', meta.ogImage);
     upsertMetaTag('property', 'og:site_name', meta.siteName);
     upsertMetaTag('property', 'og:locale', meta.ogLocale);
+
+    document.head
+      .querySelectorAll('meta[property="og:locale:alternate"]')
+      .forEach((node) => node.remove());
+    for (const altLocale of meta.ogAlternateLocales) {
+      const altMeta = document.createElement('meta');
+      altMeta.setAttribute('property', 'og:locale:alternate');
+      altMeta.setAttribute('content', altLocale);
+      document.head.appendChild(altMeta);
+    }
 
     upsertMetaTag('name', 'twitter:card', 'summary_large_image');
     upsertMetaTag('name', 'twitter:title', meta.title);

@@ -10,8 +10,8 @@ import {
   Star,
   Search,
   Cog,
-  ArrowUp,
-  ArrowDown,
+  ChevronUp,
+  ChevronDown,
   CheckCircle2,
 } from 'lucide-react';
 import type {
@@ -25,6 +25,13 @@ import { apiFetch, ApiError } from '../../lib/api';
 import { addDaysISO, formatMAD, todayISO } from '../../lib/rentalLogic';
 import { SafeImage } from '../common/SafeImage';
 import { getCategoryBadgeStyle } from '../../i18n/publicCopy';
+import {
+  ADMIN_LABEL_CLS,
+  ADMIN_HELPER_CLS,
+  ADMIN_ERROR_MSG_CLS,
+  adminControlCls,
+  adminTextareaCls,
+} from './adminFormStyles';
 
 interface VehiclesManagerProps {
   refreshSignal?: number;
@@ -33,10 +40,30 @@ interface VehiclesManagerProps {
 }
 
 const STATUS_PILL: Record<VehicleStatus, { label: string; dot: string; bg: string; text: string }> = {
-  available: { label: 'Disponible', dot: 'bg-emerald-500', bg: 'bg-emerald-50', text: 'text-[#046C4E]' },
-  reserved: { label: 'Réservée', dot: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700' },
-  rented: { label: 'Louée', dot: 'bg-teal-500', bg: 'bg-teal-50', text: 'text-teal-700' },
-  maintenance: { label: 'Maintenance', dot: 'bg-orange-500', bg: 'bg-orange-50', text: 'text-orange-700' },
+  available: {
+    label: 'Disponible',
+    dot: 'bg-emerald-500',
+    bg: 'bg-emerald-50 border border-emerald-200',
+    text: 'text-emerald-700',
+  },
+  reserved: {
+    label: 'Réservée',
+    dot: 'bg-amber-500',
+    bg: 'bg-amber-50 border border-amber-200',
+    text: 'text-amber-700',
+  },
+  rented: {
+    label: 'Louée',
+    dot: 'bg-teal-500',
+    bg: 'bg-teal-50 border border-teal-200',
+    text: 'text-teal-700',
+  },
+  maintenance: {
+    label: 'Maintenance',
+    dot: 'bg-orange-500',
+    bg: 'bg-orange-50 border border-orange-200',
+    text: 'text-orange-700',
+  },
 };
 
 interface TransmissionFormItem {
@@ -136,6 +163,18 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
   });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    brand?: string;
+    model?: string;
+    name?: string;
+    year?: string;
+    seats?: string;
+    doors?: string;
+    price_Manuelle?: string;
+    price_Automatique?: string;
+    qty_Manuelle?: string;
+    qty_Automatique?: string;
+  }>({});
   const [modalPosition, setModalPosition] = useState<number>(1);
   const [initialModalPosition, setInitialModalPosition] = useState<number>(1);
   const [orderSavingId, setOrderSavingId] = useState<number | null>(null);
@@ -151,6 +190,11 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
   const [maintCost, setMaintCost] = useState('0');
   const [maintNotes, setMaintNotes] = useState('');
   const [maintError, setMaintError] = useState<string | null>(null);
+  const [maintFieldErrors, setMaintFieldErrors] = useState<{
+    title?: string;
+    start?: string;
+    end?: string;
+  }>({});
 
   const loadVehicles = async (pDate = filterPickupDate, rDate = filterReturnDate) => {
     setLoading(true);
@@ -177,6 +221,12 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
 
   const categories = useMemo(
     () => Array.from(new Set(vehicles.map((v) => v.category))),
+    [vehicles]
+  );
+
+  const MAX_FEATURED = 8;
+  const featuredCount = useMemo(
+    () => vehicles.filter((v) => v.featured && v.active).length,
     [vehicles]
   );
 
@@ -210,6 +260,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
     setModalPosition(defaultNewPos);
     setInitialModalPosition(defaultNewPos);
     setFormError(null);
+    setFieldErrors({});
     setModalOpen(true);
   };
 
@@ -274,6 +325,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
     setPendingFiles([]);
     setTransPendingFiles({ Manuelle: [], Automatique: [] });
     setFormError(null);
+    setFieldErrors({});
     setModalOpen(true);
   };
 
@@ -310,9 +362,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
       } else if (Array.isArray(res.vehicles)) {
         setVehicles(res.vehicles);
       }
-      setOrderSavedToast(
-        `${movedItem.name} : ${getPositionOptionLabel(clampedPos, optimistic.length)}`
-      );
+      setOrderSavedToast(`${movedItem.name} : #${clampedPos}`);
       setTimeout(() => {
         setOrderSavedToast((prev) =>
           prev?.startsWith(movedItem.name) ? null : prev
@@ -332,6 +382,13 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
   };
 
   const handleToggleFeatured = async (v: Vehicle) => {
+    if (!v.featured && v.active && featuredCount >= MAX_FEATURED) {
+      setError(
+        'Maximum 8 véhicules peuvent être mis en vedette sur la page d’accueil. Désélectionnez-en un autre d’abord.'
+      );
+      return;
+    }
+    setError(null);
     try {
       await apiFetch(`/api/admin/vehicles/${v.id}`, {
         method: 'PUT',
@@ -362,6 +419,20 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
     e.preventDefault();
     setFormError(null);
 
+    const nextErrors: typeof fieldErrors = {};
+    if (!form.brand.trim()) nextErrors.brand = 'La marque est requise.';
+    if (!form.model.trim()) nextErrors.model = 'Le modèle est requis.';
+    if (!form.name.trim()) nextErrors.name = "Le nom d'affichage est requis.";
+    if (!Number.isFinite(form.year) || form.year < 1980 || form.year > 2100) {
+      nextErrors.year = 'Veuillez saisir une année valide.';
+    }
+    if (!Number.isFinite(form.seats) || form.seats < 2 || form.seats > 15) {
+      nextErrors.seats = 'Entre 2 et 15 places.';
+    }
+    if (!Number.isFinite(form.doors) || form.doors < 2 || form.doors > 6) {
+      nextErrors.doors = 'Entre 2 et 6 portes.';
+    }
+
     const transList = (['Manuelle', 'Automatique'] as TransmissionType[]).map((tName) => {
       const item = transForm[tName];
       const fallbackPrice = Number(
@@ -381,17 +452,32 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
     });
 
     const enabledList = transList.filter((t) => t.enabled);
+    for (const item of enabledList) {
+      const rawPrice = transForm[item.transmission].daily_price.trim();
+      if (!rawPrice || !Number.isFinite(item.daily_price) || item.daily_price <= 0) {
+        if (item.transmission === 'Manuelle') {
+          nextErrors.price_Manuelle = 'Prix journalier positif requis.';
+        } else {
+          nextErrors.price_Automatique = 'Prix journalier positif requis.';
+        }
+      }
+      if (!Number.isFinite(item.total_quantity) || item.total_quantity < 0) {
+        if (item.transmission === 'Manuelle') {
+          nextErrors.qty_Manuelle = 'Quantité valide requise.';
+        } else {
+          nextErrors.qty_Automatique = 'Quantité valide requise.';
+        }
+      }
+    }
+
+    setFieldErrors(nextErrors);
     if (enabledList.length === 0) {
       setFormError('Veuillez activer au moins une transmission (Manuelle ou Automatique).');
       return;
     }
-    for (const item of enabledList) {
-      if (!Number.isFinite(item.daily_price) || item.daily_price <= 0) {
-        setFormError(
-          `Veuillez saisir un prix journalier positif pour la transmission ${item.transmission}.`
-        );
-        return;
-      }
+    if (Object.keys(nextErrors).length > 0) {
+      setFormError('Veuillez remplir les champs obligatoires signalés en rouge.');
+      return;
     }
 
     const summaryPrice = Math.min(...enabledList.map((t) => t.daily_price));
@@ -483,6 +569,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
     setMaintTitle('');
     setMaintTrans('');
     setMaintError(null);
+    setMaintFieldErrors({});
     try {
       const detail = await apiFetch<{
         vehicle: Vehicle;
@@ -499,6 +586,13 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
     e.preventDefault();
     if (!maintVehicle) return;
     setMaintError(null);
+    const nextMaintErrs: typeof maintFieldErrors = {};
+    if (!maintTitle.trim()) nextMaintErrs.title = "L'intitulé de l'entretien est requis.";
+    if (!maintStart) nextMaintErrs.start = 'Date de début requise.';
+    if (!maintEnd) nextMaintErrs.end = 'Date de fin requise.';
+    else if (maintStart && maintEnd < maintStart) nextMaintErrs.end = 'Date de fin invalide.';
+    setMaintFieldErrors(nextMaintErrs);
+    if (Object.keys(nextMaintErrs).length > 0) return;
     try {
       await apiFetch(`/api/admin/vehicles/${maintVehicle.id}/maintenance`, {
         method: 'POST',
@@ -514,6 +608,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
       });
       setMaintTitle('');
       setMaintNotes('');
+      setMaintFieldErrors({});
       await openMaintenance(maintVehicle);
       await loadVehicles();
       onDataChanged();
@@ -570,13 +665,12 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] tracking-tight">
             Gestion des voitures
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-700 mt-0.5">
             Gérez vos modèles, transmissions (Manuelle / Automatique), stocks et tarifs.
           </p>
         </div>
@@ -584,7 +678,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         <button
           type="button"
           onClick={openCreateModal}
-          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white text-sm font-bold transition-colors cursor-pointer shadow-xs"
+          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white transition-colors text-sm font-bold cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Ajouter une voiture</span>
@@ -592,7 +686,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-3">
           <span className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             {error}
@@ -606,7 +700,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
       {orderSavedToast && (
         <div
           data-testid="order-saved-toast"
-          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[#046C4E] text-xs font-semibold flex items-center justify-between gap-3"
+          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold flex items-center justify-between gap-3"
         >
           <span className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -618,25 +712,24 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-4 flex flex-wrap items-center gap-3">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher par nom ou marque..."
-            className="w-full min-h-[42px] pl-10 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20"
+            className={adminControlCls(false, 'pl-10')}
           />
         </div>
 
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="min-h-[42px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+          className="min-h-[42px] px-3.5 py-2 text-sm font-medium border border-slate-300 hover:border-slate-400 rounded-xl bg-white text-[#0A0A0A] transition-colors focus:outline-none focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20"
         >
-          <option value="all">Tous</option>
+          <option value="all">Toutes catégories</option>
           {categories.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -647,16 +740,16 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="min-h-[42px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+          className="min-h-[42px] px-3.5 py-2 text-sm font-medium border border-slate-300 hover:border-slate-400 rounded-xl bg-white text-[#0A0A0A] transition-colors focus:outline-none focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20"
         >
-          <option value="all">Tous</option>
+          <option value="all">Tous statuts</option>
           <option value="available">Disponible</option>
           <option value="reserved">Réservée</option>
           <option value="rented">Louée</option>
           <option value="maintenance">Maintenance</option>
         </select>
 
-        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+        <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={showInactive}
@@ -667,7 +760,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         </label>
 
         <div className="flex flex-wrap items-center gap-2 border-t sm:border-t-0 sm:border-l border-slate-200 pt-2 sm:pt-0 sm:pl-3 w-full sm:w-auto">
-          <span className="text-[11px] font-semibold text-slate-500">Dispo dates :</span>
+          <span className="text-xs font-semibold text-slate-700">Dispo dates :</span>
           <input
             type="date"
             aria-label="Date de départ pour vérifier la disponibilité"
@@ -679,7 +772,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                 setFilterReturnDate(addDaysISO(next, 1));
               }
             }}
-            className="min-h-[38px] px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-white"
+            className="min-h-[42px] px-3 py-2 text-sm font-medium border border-slate-300 hover:border-slate-400 rounded-xl bg-white text-[#0A0A0A] transition-colors focus:outline-none focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20"
           />
           <input
             type="date"
@@ -687,7 +780,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
             min={filterPickupDate || undefined}
             value={filterReturnDate}
             onChange={(e) => setFilterReturnDate(e.target.value)}
-            className="min-h-[38px] px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-white"
+            className="min-h-[42px] px-3 py-2 text-sm font-medium border border-slate-300 hover:border-slate-400 rounded-xl bg-white text-[#0A0A0A] transition-colors focus:outline-none focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20"
           />
           {(filterPickupDate || filterReturnDate) && (
             <button
@@ -696,7 +789,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                 setFilterPickupDate('');
                 setFilterReturnDate('');
               }}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0A0A0A] transition-colors text-xs font-semibold cursor-pointer"
             >
               Réinitialiser
             </button>
@@ -704,7 +797,6 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         </div>
       </div>
 
-      {/* Mobile Cards (< md) */}
       <div className="md:hidden space-y-3">
         {loading ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
@@ -717,7 +809,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
             return (
               <div
                 key={v.id}
-                className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+                className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3"
               >
                 <div className="flex items-center gap-3">
                   <SafeImage
@@ -730,7 +822,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                     <div className="text-xs text-slate-500 truncate">
                       {v.brand} {v.model} · {v.year}
                     </div>
-                    <div className="mt-1 flex items-center gap-2">
+                    <div className="mt-1 flex items-center gap-2 flex-wrap">
                       <span
                         className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${getCategoryBadgeStyle(v.category).pill}`}
                       >
@@ -746,12 +838,11 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   </div>
                 </div>
 
-                {/* Per-transmission breakdown */}
                 <div className="space-y-1.5">
                   {enabledTrans.map((opt) => (
                     <div
                       key={opt.transmission}
-                      className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                     >
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-[#0A0A0A]">{opt.transmission}</span>
@@ -761,7 +852,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-semibold">
+                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-semibold">
                           Tot: {opt.total_quantity ?? 1}
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">
@@ -770,7 +861,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                         <span
                           className={`px-1.5 py-0.5 rounded font-bold ${
                             (opt.available_quantity ?? 0) > 0
-                              ? 'bg-emerald-50 text-[#046C4E]'
+                              ? 'bg-emerald-50 text-emerald-700'
                               : 'bg-rose-50 text-rose-700'
                           }`}
                         >
@@ -781,102 +872,85 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   ))}
                 </div>
 
-                {/* Display Order Control */}
-                <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 space-y-2">
+                <div className="bg-slate-50 rounded-xl px-3 py-2 border border-slate-200 flex items-center justify-between gap-2">
                   {(() => {
                     const total = vehicles.length;
                     const globalPos = Math.max(1, vehicles.findIndex((item) => item.id === v.id) + 1);
-                    const middlePos = Math.floor((total - 1) / 2) + 1;
                     const isSavingOrder = orderSavingId === v.id;
                     return (
                       <>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-slate-600">
-                            Ordre d&apos;affichage
-                          </span>
-                          <div className="flex items-center gap-1">
+                        <span className="text-[11px] font-bold text-slate-500">
+                          Ordre
+                        </span>
+                        <div className="inline-flex items-center gap-1.5">
+                          <select
+                            aria-label={`Position d'affichage pour ${v.name}`}
+                            value={globalPos}
+                            disabled={isSavingOrder}
+                            onChange={(e) => handleMoveVehicle(v.id, Number(e.target.value))}
+                            className="min-h-[30px] px-2.5 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-white text-[#0A0A0A] focus:outline-none focus:border-[#046C4E] cursor-pointer"
+                          >
+                            {vehicles.map((_, idx) => {
+                              const pos = idx + 1;
+                              return (
+                                <option key={pos} value={pos}>
+                                  #{pos}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <div className="flex flex-col items-center justify-center leading-none">
                             <button
                               type="button"
                               disabled={globalPos <= 1 || isSavingOrder}
                               onClick={() => handleMoveVehicle(v.id, globalPos - 1)}
                               aria-label={`Monter ${v.name}`}
-                              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 cursor-pointer"
+                              className="p-0.5 text-slate-500 hover:text-[#0A0A0A] disabled:text-slate-300 disabled:cursor-default cursor-pointer transition-colors"
                             >
-                              <ArrowUp className="w-3.5 h-3.5" />
+                              <ChevronUp className="w-3.5 h-3.5" />
                             </button>
-                            <select
-                              aria-label={`Position d'affichage pour ${v.name}`}
-                              value={globalPos}
-                              disabled={isSavingOrder}
-                              onChange={(e) => handleMoveVehicle(v.id, Number(e.target.value))}
-                              className="min-h-[34px] px-2 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-white text-[#0A0A0A]"
-                            >
-                              {vehicles.map((_, idx) => {
-                                const pos = idx + 1;
-                                return (
-                                  <option key={pos} value={pos}>
-                                    {getPositionOptionLabel(pos, total)}
-                                  </option>
-                                );
-                              })}
-                            </select>
                             <button
                               type="button"
                               disabled={globalPos >= total || isSavingOrder}
                               onClick={() => handleMoveVehicle(v.id, globalPos + 1)}
                               aria-label={`Descendre ${v.name}`}
-                              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 disabled:opacity-40 cursor-pointer"
+                              className="p-0.5 text-slate-500 hover:text-[#0A0A0A] disabled:text-slate-300 disabled:cursor-default cursor-pointer transition-colors"
                             >
-                              <ArrowDown className="w-3.5 h-3.5" />
+                              <ChevronDown className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                        </div>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          <button
-                            type="button"
-                            disabled={globalPos === 1 || isSavingOrder}
-                            onClick={() => handleMoveVehicle(v.id, 1)}
-                            className="py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                          >
-                            Haut (1er)
-                          </button>
-                          <button
-                            type="button"
-                            disabled={globalPos === middlePos || isSavingOrder}
-                            onClick={() => handleMoveVehicle(v.id, middlePos)}
-                            className="py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                          >
-                            Milieu
-                          </button>
-                          <button
-                            type="button"
-                            disabled={globalPos === total || isSavingOrder}
-                            onClick={() => handleMoveVehicle(v.id, total)}
-                            className="py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                          >
-                            Bas (Dernier)
-                          </button>
                         </div>
                       </>
                     );
                   })()}
                 </div>
 
-                <div className="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2">
+                <div className="flex items-center justify-between text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
                   <span className="text-slate-500 font-medium">
-                    Total flotte : <strong className="text-[#0A0A0A]">{v.total_quantity ?? 1}</strong>
+                    Total flotte : <strong className="text-[#0A0A0A] tabular-nums">{v.total_quantity ?? 1}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => handleToggleFeatured(v)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 cursor-pointer"
+                    title={
+                      v.featured
+                        ? "Retirer de la page d'accueil"
+                        : v.active && featuredCount >= MAX_FEATURED
+                          ? "Maximum 8 véhicules en vedette sur la page d'accueil"
+                          : "Afficher sur la page d'accueil (max 8)"
+                    }
+                    className={`inline-flex items-center gap-1 text-xs font-semibold text-slate-700 ${
+                      !v.featured && v.active && featuredCount >= MAX_FEATURED
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'cursor-pointer'
+                    }`}
                   >
                     <Star
                       className={`w-4 h-4 ${
                         v.featured ? 'text-[#D9B44A] fill-[#D9B44A]' : 'text-slate-300'
                       }`}
                     />
-                    Vedette
+                    Vedette ({featuredCount}/{MAX_FEATURED})
                   </button>
                 </div>
 
@@ -884,7 +958,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   <button
                     type="button"
                     onClick={() => openEditModal(v)}
-                    className="min-h-[40px] rounded-xl border border-slate-200 text-xs font-semibold text-[#0A0A0A] inline-flex items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[40px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#0A0A0A] transition-colors text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Modifier
@@ -900,7 +974,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   <button
                     type="button"
                     onClick={() => handleDelete(v)}
-                    className="min-h-[40px] rounded-xl border border-rose-200 text-xs font-semibold text-rose-600 inline-flex items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[40px] rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 inline-flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Suppr.
@@ -912,23 +986,27 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         )}
       </div>
 
-      {/* Desktop Table */}
-      <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-100 text-xs font-semibold text-slate-500">
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
                 <th className="py-3.5 px-4">Ordre</th>
                 <th className="py-3.5 px-4">Voiture</th>
                 <th className="py-3.5 px-4">Catégorie</th>
                 <th className="py-3.5 px-4">Transmissions & Tarifs</th>
                 <th className="py-3.5 px-4 text-center">Flotte (Total / Rés. / Disp.)</th>
-                <th className="py-3.5 px-4 text-center">En vedette</th>
+                <th className="py-3.5 px-4 text-center whitespace-nowrap">
+                  <span>En vedette</span>
+                  <span className="ml-1 text-[11px] font-bold text-[#D9B44A] tabular-nums">
+                    ({featuredCount}/{MAX_FEATURED})
+                  </span>
+                </th>
                 <th className="py-3.5 px-4">Statut</th>
                 <th className="py-3.5 px-5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-slate-200 text-sm">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-xs text-slate-500">
@@ -947,17 +1025,33 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   const enabledTrans = renderEnabledTransmissions(v);
                   const total = vehicles.length;
                   const globalPos = Math.max(1, vehicles.findIndex((item) => item.id === v.id) + 1);
-                  const middlePos = Math.floor((total - 1) / 2) + 1;
                   const isSavingOrder = orderSavingId === v.id;
                   return (
                     <tr
                       key={v.id}
                       data-testid={`admin-vehicle-row-${v.id}`}
-                      className="hover:bg-slate-50/70 transition-colors"
+                      className="hover:bg-slate-50 transition-colors"
                     >
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-1">
+                        <div className="inline-flex items-center gap-1.5">
+                          <select
+                            data-testid={`order-select-${v.id}`}
+                            aria-label={`Ordre d'affichage pour ${v.name}`}
+                            value={globalPos}
+                            disabled={isSavingOrder}
+                            onChange={(e) => handleMoveVehicle(v.id, Number(e.target.value))}
+                            className="min-h-[30px] px-2.5 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-white text-[#0A0A0A] focus:outline-none focus:border-[#046C4E] cursor-pointer"
+                          >
+                            {vehicles.map((_, idx) => {
+                              const pos = idx + 1;
+                              return (
+                                <option key={pos} value={pos}>
+                                  #{pos}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <div className="flex flex-col items-center justify-center leading-none">
                             <button
                               type="button"
                               disabled={globalPos <= 1 || isSavingOrder}
@@ -965,27 +1059,10 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                               data-testid={`move-up-${v.id}`}
                               title="Monter"
                               aria-label={`Monter ${v.name}`}
-                              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35 cursor-pointer"
+                              className="p-0.5 text-slate-500 hover:text-[#0A0A0A] disabled:text-slate-300 disabled:cursor-default cursor-pointer transition-colors"
                             >
-                              <ArrowUp className="w-3.5 h-3.5" />
+                              <ChevronUp className="w-3.5 h-3.5" />
                             </button>
-                            <select
-                              data-testid={`order-select-${v.id}`}
-                              aria-label={`Ordre d'affichage pour ${v.name}`}
-                              value={globalPos}
-                              disabled={isSavingOrder}
-                              onChange={(e) => handleMoveVehicle(v.id, Number(e.target.value))}
-                              className="min-h-[32px] px-2 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-white text-[#0A0A0A] focus:outline-none focus:ring-2 focus:ring-[#046C4E]/30 cursor-pointer"
-                            >
-                              {vehicles.map((_, idx) => {
-                                const pos = idx + 1;
-                                return (
-                                  <option key={pos} value={pos}>
-                                    {getPositionOptionLabel(pos, total)}
-                                  </option>
-                                );
-                              })}
-                            </select>
                             <button
                               type="button"
                               disabled={globalPos >= total || isSavingOrder}
@@ -993,38 +1070,9 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                               data-testid={`move-down-${v.id}`}
                               title="Descendre"
                               aria-label={`Descendre ${v.name}`}
-                              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35 cursor-pointer"
+                              className="p-0.5 text-slate-500 hover:text-[#0A0A0A] disabled:text-slate-300 disabled:cursor-default cursor-pointer transition-colors"
                             >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-1 text-[10px]">
-                            <button
-                              type="button"
-                              disabled={globalPos === 1 || isSavingOrder}
-                              onClick={() => handleMoveVehicle(v.id, 1)}
-                              data-testid={`move-top-${v.id}`}
-                              className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-600 disabled:opacity-35 cursor-pointer"
-                            >
-                              Haut
-                            </button>
-                            <button
-                              type="button"
-                              disabled={globalPos === middlePos || isSavingOrder}
-                              onClick={() => handleMoveVehicle(v.id, middlePos)}
-                              data-testid={`move-middle-${v.id}`}
-                              className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-600 disabled:opacity-35 cursor-pointer"
-                            >
-                              Milieu
-                            </button>
-                            <button
-                              type="button"
-                              disabled={globalPos === total || isSavingOrder}
-                              onClick={() => handleMoveVehicle(v.id, total)}
-                              data-testid={`move-bottom-${v.id}`}
-                              className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-semibold text-slate-600 disabled:opacity-35 cursor-pointer"
-                            >
-                              Bas
+                              <ChevronDown className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
@@ -1038,7 +1086,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                           />
                           <div>
                             <div className="font-bold text-[#0A0A0A] text-sm">{v.name}</div>
-                            <div className="text-xs text-slate-400">
+                            <div className="text-xs text-slate-500">
                               {v.brand} {v.model} · {v.year}
                             </div>
                           </div>
@@ -1055,7 +1103,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                         <div className="space-y-1">
                           {enabledTrans.map((opt) => (
                             <div key={opt.transmission} className="flex items-center gap-2 text-xs">
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold min-w-[82px] text-center">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-semibold min-w-[82px] text-center">
                                 {opt.transmission}
                               </span>
                               <span className="font-bold text-[#046C4E] tabular-nums">
@@ -1072,7 +1120,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                               key={opt.transmission}
                               className="inline-flex items-center gap-1 text-[11px] tabular-nums"
                             >
-                              <span className="text-slate-400 font-semibold w-10 text-left">
+                              <span className="text-slate-500 font-semibold w-10 text-left">
                                 {opt.transmission === 'Automatique' ? 'Auto' : 'Man.'}
                               </span>
                               <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[#0A0A0A] font-bold">
@@ -1084,7 +1132,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                               <span
                                 className={`px-1.5 py-0.5 rounded font-bold ${
                                   (opt.available_quantity ?? 0) > 0
-                                    ? 'bg-emerald-50 text-[#046C4E]'
+                                    ? 'bg-emerald-50 text-emerald-700'
                                     : 'bg-rose-50 text-rose-700'
                                 }`}
                               >
@@ -1099,7 +1147,18 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                           type="button"
                           onClick={() => handleToggleFeatured(v)}
                           aria-label={`Basculer vedette pour ${v.name}`}
-                          className="p-1.5 rounded-lg hover:bg-amber-50 cursor-pointer"
+                          title={
+                            v.featured
+                              ? "Retirer de la page d'accueil"
+                              : v.active && featuredCount >= MAX_FEATURED
+                                ? "Maximum 8 véhicules en vedette sur la page d'accueil"
+                                : "Afficher sur la page d'accueil (max 8)"
+                          }
+                          className={`p-1.5 rounded-lg transition-colors ${
+                            !v.featured && v.active && featuredCount >= MAX_FEATURED
+                              ? 'opacity-50 cursor-not-allowed'
+                              : 'hover:bg-amber-50 cursor-pointer'
+                          }`}
                         >
                           <Star
                             className={`w-4 h-4 ${
@@ -1123,7 +1182,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                             onClick={() => openEditModal(v)}
                             data-testid={`edit-vehicle-${v.id}`}
                             title="Modifier"
-                            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-[#0A0A0A] cursor-pointer"
+                            className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-[#046C4E] hover:text-[#046C4E] cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1131,7 +1190,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                             type="button"
                             onClick={() => openMaintenance(v)}
                             title="Maintenance"
-                            className="p-2 rounded-lg border border-orange-200 text-orange-600 hover:bg-orange-50 cursor-pointer"
+                            className="p-2 rounded-lg border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 cursor-pointer"
                           >
                             <Wrench className="w-3.5 h-3.5" />
                           </button>
@@ -1139,7 +1198,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                             type="button"
                             onClick={() => handleDelete(v)}
                             title="Supprimer"
-                            className="p-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            className="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1154,21 +1213,20 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         </div>
       </div>
 
-      {/* Add / Edit Vehicle Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0A0A0A]/60 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[12px] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="veh-modal-title"
         >
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between">
-              <div>
-                <h2 id="veh-modal-title" className="text-lg font-extrabold text-[#0A0A0A]">
+          <div className="bg-white text-[#0A0A0A] border border-slate-200 shadow-2xl rounded-t-2xl sm:rounded-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden">
+            <div className="px-5 sm:px-6 py-4 bg-[#0A0A0A] text-white flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="veh-modal-title" className="text-lg font-extrabold text-[#D9B44A]">
                   {editingId ? 'Modifier la voiture' : 'Ajouter une voiture'}
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-200 mt-0.5 leading-relaxed">
                   Configurez le modèle et ses transmissions (Manuelle / Automatique) avec tarifs et quantités indépendants.
                 </p>
               </div>
@@ -1176,68 +1234,107 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Fermer"
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-5">
+            <form
+              onSubmit={handleSave}
+              noValidate
+              className="p-5 sm:p-6 overflow-y-auto overflow-x-hidden space-y-5"
+            >
               {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                  {formError}
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Marque *</label>
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>
+                    Marque <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="text"
                     required
                     value={form.brand}
-                    onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    placeholder="Ex: Dacia"
+                    onChange={(e) => {
+                      setForm({ ...form, brand: e.target.value });
+                      if (fieldErrors.brand) setFieldErrors((p) => ({ ...p, brand: undefined }));
+                    }}
+                    className={adminControlCls(Boolean(fieldErrors.brand))}
                   />
+                  {fieldErrors.brand && (
+                    <p className={ADMIN_ERROR_MSG_CLS}>{fieldErrors.brand}</p>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Modèle *</label>
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>
+                    Modèle <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="text"
                     required
                     value={form.model}
-                    onChange={(e) => setForm({ ...form, model: e.target.value })}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    placeholder="Ex: Sandero Stepway"
+                    onChange={(e) => {
+                      setForm({ ...form, model: e.target.value });
+                      if (fieldErrors.model) setFieldErrors((p) => ({ ...p, model: undefined }));
+                    }}
+                    className={adminControlCls(Boolean(fieldErrors.model))}
                   />
+                  {fieldErrors.model && (
+                    <p className={ADMIN_ERROR_MSG_CLS}>{fieldErrors.model}</p>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">
-                    Nom d&apos;affichage *
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>
+                    Nom d&apos;affichage <span className="text-rose-600">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    placeholder="Ex: Dacia Sandero"
+                    onChange={(e) => {
+                      setForm({ ...form, name: e.target.value });
+                      if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                    }}
+                    className={adminControlCls(Boolean(fieldErrors.name))}
                   />
+                  {fieldErrors.name && (
+                    <p className={ADMIN_ERROR_MSG_CLS}>{fieldErrors.name}</p>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Année *</label>
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>
+                    Année <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="number"
                     required
                     value={form.year}
-                    onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    placeholder="Ex: 2026"
+                    onChange={(e) => {
+                      setForm({ ...form, year: Number(e.target.value) });
+                      if (fieldErrors.year) setFieldErrors((p) => ({ ...p, year: undefined }));
+                    }}
+                    className={adminControlCls(Boolean(fieldErrors.year), 'tabular-nums')}
                   />
+                  {fieldErrors.year && (
+                    <p className={ADMIN_ERROR_MSG_CLS}>{fieldErrors.year}</p>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Catégorie</label>
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>Catégorie</label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    className={adminControlCls(false)}
                   >
                     <option value="Économique">Économique</option>
                     <option value="Compacte">Compacte</option>
@@ -1247,14 +1344,14 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                     <option value="Familiale">Familiale</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Carburant</label>
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>Carburant</label>
                   <select
                     value={form.fuel_type}
                     onChange={(e) =>
                       setForm({ ...form, fuel_type: e.target.value as Vehicle['fuel_type'] })
                     }
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    className={adminControlCls(false)}
                   >
                     <option value="Diesel">Diesel</option>
                     <option value="Essence">Essence</option>
@@ -1262,38 +1359,56 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                     <option value="Électrique">Électrique</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Places *</label>
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>
+                    Places <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="number"
                     required
                     min={2}
                     max={15}
                     value={form.seats}
-                    onChange={(e) => setForm({ ...form, seats: Number(e.target.value) })}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    placeholder="Ex: 5"
+                    onChange={(e) => {
+                      setForm({ ...form, seats: Number(e.target.value) });
+                      if (fieldErrors.seats) setFieldErrors((p) => ({ ...p, seats: undefined }));
+                    }}
+                    className={adminControlCls(Boolean(fieldErrors.seats), 'tabular-nums')}
                   />
+                  {fieldErrors.seats && (
+                    <p className={ADMIN_ERROR_MSG_CLS}>{fieldErrors.seats}</p>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Portes *</label>
+                <div className="min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>
+                    Portes <span className="text-rose-600">*</span>
+                  </label>
                   <input
                     type="number"
                     required
                     min={2}
                     max={6}
                     value={form.doors}
-                    onChange={(e) => setForm({ ...form, doors: Number(e.target.value) })}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                    placeholder="Ex: 4"
+                    onChange={(e) => {
+                      setForm({ ...form, doors: Number(e.target.value) });
+                      if (fieldErrors.doors) setFieldErrors((p) => ({ ...p, doors: undefined }));
+                    }}
+                    className={adminControlCls(Boolean(fieldErrors.doors), 'tabular-nums')}
                   />
+                  {fieldErrors.doors && (
+                    <p className={ADMIN_ERROR_MSG_CLS}>{fieldErrors.doors}</p>
+                  )}
                 </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-[#0A0A0A] mb-1">
+                <div className="sm:col-span-2 min-w-0">
+                  <label className={ADMIN_LABEL_CLS}>
                     Position d&apos;affichage sur le site
                   </label>
                   <select
                     value={modalPosition}
                     onChange={(e) => setModalPosition(Number(e.target.value))}
-                    className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                    className={adminControlCls(false)}
                   >
                     {Array.from(
                       { length: editingId ? Math.max(1, vehicles.length) : vehicles.length + 1 },
@@ -1313,15 +1428,14 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                 </div>
               </div>
 
-              {/* Independent Manual & Automatic Transmission Configuration */}
-              <div className="space-y-3 pt-2 border-t border-slate-100">
+              <div className="space-y-3 pt-2 border-t border-slate-200">
                 <div className="flex items-center gap-2">
                   <Cog className="w-4 h-4 text-[#046C4E]" />
                   <h3 className="text-sm font-extrabold text-[#0A0A0A]">
                     Options de transmission (Manuelle &amp; Automatique)
                   </h3>
                 </div>
-                <p className="text-[11px] text-slate-500">
+                <p className={ADMIN_HELPER_CLS}>
                   Activez une ou deux transmissions pour ce modèle. Chaque transmission dispose de son propre prix journalier, quantité physique (privée) et statut de disponibilité.
                 </p>
 
@@ -1329,13 +1443,21 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   {(['Manuelle', 'Automatique'] as TransmissionType[]).map((tName) => {
                     const item = transForm[tName];
                     const tFiles = transPendingFiles[tName];
+                    const priceErr =
+                      tName === 'Manuelle'
+                        ? fieldErrors.price_Manuelle
+                        : fieldErrors.price_Automatique;
+                    const qtyErr =
+                      tName === 'Manuelle'
+                        ? fieldErrors.qty_Manuelle
+                        : fieldErrors.qty_Automatique;
                     return (
                       <div
                         key={tName}
-                        className={`rounded-2xl border-2 p-4 space-y-3 transition-colors ${
+                        className={`min-w-0 rounded-2xl border p-4 space-y-3 transition-colors ${
                           item.enabled
-                            ? 'border-[#046C4E]/40 bg-emerald-50/40'
-                            : 'border-slate-200 bg-slate-50/70 opacity-80'
+                            ? 'border-[#046C4E]/45 bg-emerald-50/40'
+                            : 'border-slate-200 bg-slate-50 opacity-80'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -1344,7 +1466,15 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                               type="checkbox"
                               data-testid={`trans-enabled-${tName}`}
                               checked={item.enabled}
-                              onChange={(e) => updateTransField(tName, 'enabled', e.target.checked)}
+                              onChange={(e) => {
+                                updateTransField(tName, 'enabled', e.target.checked);
+                                setFieldErrors((p) => ({
+                                  ...p,
+                                  ...(tName === 'Manuelle'
+                                    ? { price_Manuelle: undefined, qty_Manuelle: undefined }
+                                    : { price_Automatique: undefined, qty_Automatique: undefined }),
+                                }));
+                              }}
                               className="w-4 h-4 accent-[#046C4E]"
                             />
                             <span className="font-extrabold text-sm text-[#0A0A0A]">
@@ -1352,10 +1482,10 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                             </span>
                           </label>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
                               item.enabled
-                                ? 'bg-emerald-50 text-[#046C4E]'
-                                : 'bg-slate-200 text-slate-600'
+                                ? 'bg-emerald-50 text-[#046C4E] border-emerald-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
                             }`}
                           >
                             {item.enabled ? 'Activée' : 'Désactivée'}
@@ -1364,9 +1494,9 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
 
                         {item.enabled && (
                           <div className="space-y-3 pt-1">
-                            <div>
-                              <label className="block text-[11px] font-bold text-[#0A0A0A] mb-1">
-                                Prix par jour (MAD) *
+                            <div className="min-w-0">
+                              <label className={ADMIN_LABEL_CLS}>
+                                Prix par jour (MAD) <span className="text-rose-600">*</span>
                               </label>
                               <input
                                 type="number"
@@ -1374,18 +1504,25 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                                 required={item.enabled}
                                 data-testid={`trans-price-${tName}`}
                                 value={item.daily_price}
-                                onChange={(e) =>
-                                  updateTransField(tName, 'daily_price', e.target.value)
-                                }
+                                onChange={(e) => {
+                                  updateTransField(tName, 'daily_price', e.target.value);
+                                  setFieldErrors((p) => ({
+                                    ...p,
+                                    ...(tName === 'Manuelle'
+                                      ? { price_Manuelle: undefined }
+                                      : { price_Automatique: undefined }),
+                                  }));
+                                }}
                                 placeholder="Ex: 350"
-                                className="w-full min-h-[38px] px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white"
+                                className={adminControlCls(Boolean(priceErr), 'tabular-nums')}
                               />
+                              {priceErr && <p className={ADMIN_ERROR_MSG_CLS}>{priceErr}</p>}
                             </div>
 
-                            <div className="grid grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="block text-[11px] font-bold text-[#0A0A0A] mb-1">
-                                  Quantité (unités) *
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="min-w-0">
+                                <label className={ADMIN_LABEL_CLS}>
+                                  Quantité (unités) <span className="text-rose-600">*</span>
                                 </label>
                                 <input
                                   type="number"
@@ -1394,21 +1531,27 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                                   required={item.enabled}
                                   data-testid={`trans-qty-${tName}`}
                                   value={item.total_quantity}
-                                  onChange={(e) =>
+                                  placeholder="Ex: 1"
+                                  onChange={(e) => {
                                     updateTransField(
                                       tName,
                                       'total_quantity',
                                       Math.max(0, Math.floor(Number(e.target.value) || 0))
-                                    )
-                                  }
-                                  className="w-full min-h-[38px] px-3 py-1.5 text-sm border border-slate-200 rounded-xl bg-white"
+                                    );
+                                    setFieldErrors((p) => ({
+                                      ...p,
+                                      ...(tName === 'Manuelle'
+                                        ? { qty_Manuelle: undefined }
+                                        : { qty_Automatique: undefined }),
+                                    }));
+                                  }}
+                                  className={adminControlCls(Boolean(qtyErr), 'tabular-nums')}
                                 />
+                                {qtyErr && <p className={ADMIN_ERROR_MSG_CLS}>{qtyErr}</p>}
                               </div>
 
-                              <div>
-                                <label className="block text-[11px] font-bold text-[#0A0A0A] mb-1">
-                                  Statut
-                                </label>
+                              <div className="min-w-0">
+                                <label className={ADMIN_LABEL_CLS}>Statut</label>
                                 <select
                                   data-testid={`trans-status-${tName}`}
                                   value={item.status}
@@ -1419,7 +1562,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                                       e.target.value as VehicleStatus
                                     )
                                   }
-                                  className="w-full min-h-[38px] px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl bg-white"
+                                  className={adminControlCls(false)}
                                 >
                                   <option value="available">Disponible</option>
                                   <option value="reserved">Réservée</option>
@@ -1429,9 +1572,8 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                               </div>
                             </div>
 
-                            {/* Optional per-transmission photos */}
                             <div className="space-y-1.5">
-                              <div className="text-[11px] font-semibold text-slate-600">
+                              <div className="text-xs font-semibold text-slate-700">
                                 Photos spécifiques ({tName})
                               </div>
                               {item.images.length > 0 && (
@@ -1463,9 +1605,9 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                                   ))}
                                 </div>
                               )}
-                              <label className="flex items-center justify-center gap-1.5 px-3 py-2 border border-dashed border-slate-300 rounded-xl text-[11px] font-semibold text-slate-600 hover:border-[#046C4E] hover:text-[#046C4E] cursor-pointer bg-white">
-                                <Upload className="w-3.5 h-3.5" />
-                                <span>
+                              <label className="min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-2 border border-dashed border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:border-[#046C4E] hover:text-[#046C4E] cursor-pointer bg-white transition-colors">
+                                <Upload className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">
                                   {tFiles.length > 0
                                     ? `${tFiles.length} photo(s) prête(s)`
                                     : `Ajouter photo (${tName})`}
@@ -1492,7 +1634,6 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                 </div>
               </div>
 
-              {/* Toggles */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
                 <label className="flex items-center gap-2.5 text-xs font-semibold text-[#0A0A0A] cursor-pointer">
                   <input
@@ -1504,42 +1645,60 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   <span>Climatisation</span>
                 </label>
 
-                <label className="flex items-center gap-2.5 text-xs font-semibold text-[#0A0A0A] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.featured}
-                    onChange={(e) => setForm({ ...form, featured: e.target.checked })}
-                    className="w-4 h-4 accent-[#046C4E]"
-                  />
-                  <span>En vedette sur l&apos;accueil</span>
-                </label>
+                {(() => {
+                  const otherFeaturedCount = vehicles.filter(
+                    (item) => item.id !== editingId && item.featured && item.active
+                  ).length;
+                  const modalFeaturedLimitReached =
+                    !form.featured && form.active && otherFeaturedCount >= MAX_FEATURED;
+                  return (
+                    <label
+                      className={`flex items-center gap-2.5 text-xs font-semibold text-[#0A0A0A] ${
+                        modalFeaturedLimitReached ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.featured}
+                        disabled={modalFeaturedLimitReached}
+                        onChange={(e) => setForm({ ...form, featured: e.target.checked })}
+                        className="w-4 h-4 accent-[#046C4E]"
+                      />
+                      <span>
+                        En vedette sur l&apos;accueil
+                        {modalFeaturedLimitReached ? ` (max ${MAX_FEATURED}/${MAX_FEATURED} atteint)` : ''}
+                      </span>
+                    </label>
+                  );
+                })()}
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#0A0A0A] mb-1">Description</label>
+              <div className="min-w-0">
+                <label className={ADMIN_LABEL_CLS}>Description</label>
                 <textarea
                   rows={2}
                   value={form.description_fr}
+                  placeholder="Décrivez les points forts et équipements du véhicule..."
                   onChange={(e) => setForm({ ...form, description_fr: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                  className={adminTextareaCls()}
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#0A0A0A] mb-1">
+              <div className="min-w-0">
+                <label className={ADMIN_LABEL_CLS}>
                   Informations d&apos;assurance
                 </label>
                 <textarea
                   rows={2}
                   value={form.insurance_info}
+                  placeholder="Ex: Assurance responsabilité civile incluse"
                   onChange={(e) => setForm({ ...form, insurance_info: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                  className={adminTextareaCls()}
                 />
               </div>
 
-              {/* General Model Photos */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-[#0A0A0A]">
+                <label className={ADMIN_LABEL_CLS}>
                   Photos principales du modèle
                 </label>
                 {existingImages.length > 0 && (
@@ -1560,8 +1719,8 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                     ))}
                   </div>
                 )}
-                <label className="flex items-center justify-center gap-2 px-4 py-4 border-2 border-dashed border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:border-[#046C4E] hover:text-[#046C4E] cursor-pointer">
-                  <Upload className="w-4 h-4" />
+                <label className="flex items-center justify-center gap-2 px-4 py-4 border-2 border-dashed border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:border-[#046C4E] hover:text-[#046C4E] cursor-pointer bg-slate-50 transition-colors">
+                  <Upload className="w-4 h-4 shrink-0" />
                   <span>
                     {pendingFiles.length > 0
                       ? `${pendingFiles.length} photo(s) prête(s) à importer`
@@ -1577,18 +1736,18 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <div className="flex flex-wrap justify-end gap-2.5 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0A0A0A] transition-colors text-xs font-semibold cursor-pointer"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="min-h-[42px] px-5 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className="min-h-[42px] px-5 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white transition-colors text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {saving ? 'Enregistrement...' : 'Enregistrer'}
                 </button>
@@ -1598,84 +1757,132 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
         </div>
       )}
 
-      {/* Maintenance Modal */}
       {maintVehicle && (
         <div
-          className="fixed inset-0 z-50 bg-[#0A0A0A]/60 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[12px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-slate-200 w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+          <div className="bg-white text-[#0A0A0A] border border-slate-200 shadow-2xl rounded-t-2xl sm:rounded-2xl w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 bg-[#0A0A0A] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Wrench className="w-4 h-4 text-[#D9B44A]" />
-                <span className="font-bold text-sm">Maintenance · {maintVehicle.name}</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <Wrench className="w-4 h-4 text-[#D9B44A] shrink-0" />
+                <span className="font-bold text-sm truncate">Maintenance · {maintVehicle.name}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMaintVehicle(null)}
-                className="p-1 rounded-lg hover:bg-white/10 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-white/10 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-5">
+            <div className="p-5 sm:p-6 overflow-y-auto overflow-x-hidden space-y-5">
               {maintError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{maintError}</span>
                 </div>
               )}
-              <form onSubmit={handleAddMaintenance} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <form
+                onSubmit={handleAddMaintenance}
+                noValidate
+                className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200"
+              >
                 <div className="text-xs font-bold text-[#0A0A0A]">Bloquer une période d&apos;entretien</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Vidange & contrôle freins"
-                    value={maintTitle}
-                    onChange={(e) => setMaintTitle(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg"
-                  />
-                  <select
-                    value={maintTrans}
-                    onChange={(e) => setMaintTrans(e.target.value as '' | TransmissionType)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg"
-                  >
-                    <option value="">Toutes transmissions</option>
-                    <option value="Manuelle">Manuelle uniquement</option>
-                    <option value="Automatique">Automatique uniquement</option>
-                  </select>
+                  <div className="min-w-0">
+                    <label className={ADMIN_LABEL_CLS}>
+                      Motif <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Vidange & contrôle freins"
+                      value={maintTitle}
+                      onChange={(e) => {
+                        setMaintTitle(e.target.value);
+                        if (maintFieldErrors.title) {
+                          setMaintFieldErrors((p) => ({ ...p, title: undefined }));
+                        }
+                      }}
+                      className={adminControlCls(Boolean(maintFieldErrors.title))}
+                    />
+                    {maintFieldErrors.title && (
+                      <p className={ADMIN_ERROR_MSG_CLS}>{maintFieldErrors.title}</p>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <label className={ADMIN_LABEL_CLS}>Transmission</label>
+                    <select
+                      value={maintTrans}
+                      onChange={(e) => setMaintTrans(e.target.value as '' | TransmissionType)}
+                      className={adminControlCls(false)}
+                    >
+                      <option value="">Toutes transmissions</option>
+                      <option value="Manuelle">Manuelle uniquement</option>
+                      <option value="Automatique">Automatique uniquement</option>
+                    </select>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="date"
-                    required
-                    value={maintStart}
-                    onChange={(e) => setMaintStart(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg"
-                  />
-                  <input
-                    type="date"
-                    required
-                    min={maintStart}
-                    value={maintEnd}
-                    onChange={(e) => setMaintEnd(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
+                    <label className={ADMIN_LABEL_CLS}>
+                      Du <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={maintStart}
+                      onChange={(e) => {
+                        setMaintStart(e.target.value);
+                        if (maintFieldErrors.start) {
+                          setMaintFieldErrors((p) => ({ ...p, start: undefined }));
+                        }
+                      }}
+                      className={adminControlCls(Boolean(maintFieldErrors.start))}
+                    />
+                    {maintFieldErrors.start && (
+                      <p className={ADMIN_ERROR_MSG_CLS}>{maintFieldErrors.start}</p>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <label className={ADMIN_LABEL_CLS}>
+                      Au <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={maintStart}
+                      value={maintEnd}
+                      onChange={(e) => {
+                        setMaintEnd(e.target.value);
+                        if (maintFieldErrors.end) {
+                          setMaintFieldErrors((p) => ({ ...p, end: undefined }));
+                        }
+                      }}
+                      className={adminControlCls(Boolean(maintFieldErrors.end))}
+                    />
+                    {maintFieldErrors.end && (
+                      <p className={ADMIN_ERROR_MSG_CLS}>{maintFieldErrors.end}</p>
+                    )}
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="number"
-                    placeholder="Coût (MAD)"
-                    value={maintCost}
-                    onChange={(e) => setMaintCost(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  <div className="min-w-0">
+                    <label className={ADMIN_LABEL_CLS}>Coût (MAD)</label>
+                    <input
+                      type="number"
+                      placeholder="Ex: 500"
+                      value={maintCost}
+                      onChange={(e) => setMaintCost(e.target.value)}
+                      className={adminControlCls(false, 'tabular-nums')}
+                    />
+                  </div>
                   <button
                     type="submit"
-                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#046C4E] hover:bg-[#03543D] text-white text-xs font-bold cursor-pointer"
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white transition-colors text-xs font-bold cursor-pointer"
                   >
                     Planifier
                   </button>
@@ -1691,7 +1898,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                   maintList.map((m) => (
                     <div
                       key={m.id}
-                      className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs"
                     >
                       <div>
                         <div className="font-bold text-[#0A0A0A]">
@@ -1702,7 +1909,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                             </span>
                           )}
                         </div>
-                        <div className="text-slate-500 font-mono">
+                        <div className="text-slate-500 font-mono tabular-nums">
                           {m.start_date} → {m.end_date} · {formatMAD(m.cost)}
                         </div>
                       </div>
@@ -1711,7 +1918,7 @@ export function VehiclesManager({ refreshSignal, onDataChanged }: VehiclesManage
                           <button
                             type="button"
                             onClick={() => handleCompleteMaintenance(m.id)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#046C4E] font-semibold cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold cursor-pointer"
                           >
                             Terminer
                           </button>

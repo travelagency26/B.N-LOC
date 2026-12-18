@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { Language } from '../../types/rental';
 import { SafeImage } from './SafeImage';
+import { useMobileGallerySwipe } from '../../lib/useMobileGallerySwipe';
+import { useGalleryZoom } from '../../lib/useGalleryZoom';
 
 interface ImageLightboxProps {
   images: string[];
@@ -11,6 +13,7 @@ interface ImageLightboxProps {
   subtitle?: string;
   priceLabel?: string;
   lang: Language;
+  onIndexChange?: (index: number) => void;
   onClose: () => void;
 }
 
@@ -21,6 +24,7 @@ export function ImageLightbox({
   subtitle,
   priceLabel,
   lang,
+  onIndexChange,
   onClose,
 }: ImageLightboxProps) {
   const safeImages = images.length > 0 ? images : [''];
@@ -61,8 +65,29 @@ export function ImageLightbox({
     };
   }, [hasMultiple, onClose, safeImages.length]);
 
+  const {
+    zoomTargetRef,
+    isZoomed,
+    resetZoom,
+    didGestureRef,
+  } = useGalleryZoom({
+    enableWheelZoom: true,
+  });
+
+  useEffect(() => {
+    onIndexChange?.(index);
+    resetZoom();
+  }, [index, onIndexChange, resetZoom]);
+
   const goPrev = () => setIndex((i) => (i - 1 + safeImages.length) % safeImages.length);
   const goNext = () => setIndex((i) => (i + 1) % safeImages.length);
+
+  const { containerRef: stageRef, didSwipeRef } = useMobileGallerySwipe({
+    active: !isZoomed,
+    onSwipeLeft: hasMultiple ? goNext : undefined,
+    onSwipeRight: hasMultiple ? goPrev : undefined,
+    onSwipeDown: onClose,
+  });
 
   const content = (
     <div
@@ -71,13 +96,20 @@ export function ImageLightbox({
       aria-label={title}
       data-testid="image-lightbox"
       dir={lang === 'ar' ? 'rtl' : 'ltr'}
-      onClick={onClose}
-      className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm flex flex-col justify-between select-none"
+      onClick={() => {
+        if (didSwipeRef.current || didGestureRef.current) {
+          didSwipeRef.current = false;
+          didGestureRef.current = false;
+          return;
+        }
+        onClose();
+      }}
+      className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-[12px] flex flex-col justify-between select-none"
     >
       {/* Top Floating Bar */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 flex items-center justify-between gap-4 px-4 sm:px-6 py-3.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent"
+        className="relative z-20 flex items-center justify-between gap-4 px-4 sm:px-6 py-3.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent"
       >
         <div className="min-w-0">
           <h2 className="text-white font-bold text-sm sm:text-base leading-tight truncate">
@@ -100,7 +132,7 @@ export function ImageLightbox({
           {hasMultiple && (
             <span
               dir="ltr"
-              className="px-2.5 py-1 rounded-full bg-white/10 text-white/90 text-xs font-semibold tabular-nums"
+              className="px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-[12px] border border-white/15 text-white/90 text-xs font-semibold tabular-nums"
             >
               {index + 1} / {safeImages.length}
             </span>
@@ -109,7 +141,7 @@ export function ImageLightbox({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-[12px] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -117,16 +149,28 @@ export function ImageLightbox({
       </div>
 
       {/* Main Full-Screen Image Stage */}
-      <div className="relative flex-1 min-h-0 w-full flex items-center justify-center px-2 sm:px-6 py-2">
+      <div
+        ref={stageRef}
+        className={`bn-gallery-lightbox-stage relative z-10 overflow-hidden flex-1 min-h-0 w-full flex items-center justify-center px-2 sm:px-6 py-2 ${
+          isZoomed ? 'bn-gallery-zoom--active' : ''
+        }`}
+      >
         <div
-          onClick={(e) => e.stopPropagation()}
-          className="relative w-full h-full flex items-center justify-center"
+          ref={zoomTargetRef}
+          onClick={(e) => {
+            didSwipeRef.current = false;
+            didGestureRef.current = false;
+            e.stopPropagation();
+          }}
+          className={`bn-gallery-zoom-target relative w-full h-full flex items-center justify-center ${
+            isZoomed ? 'bn-gallery-zoom--active cursor-grab active:cursor-grabbing' : ''
+          }`}
         >
           <SafeImage
             key={activeSrc}
             src={activeSrc}
             alt={title}
-            className="w-full h-full max-w-[96vw] max-h-[84vh] object-contain rounded-lg"
+            className="bn-gallery-zoom-img w-full h-full max-w-[96vw] max-h-[84vh] object-contain rounded-lg select-none"
           />
         </div>
 
@@ -139,7 +183,7 @@ export function ImageLightbox({
                 e.stopPropagation();
                 goPrev();
               }}
-              className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="bn-gallery-arrow absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-[12px] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-6 h-6" />
             </button>
@@ -150,7 +194,7 @@ export function ImageLightbox({
                 e.stopPropagation();
                 goNext();
               }}
-              className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+              className="bn-gallery-arrow absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-[12px] border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <ChevronRight className="w-6 h-6" />
             </button>
@@ -162,7 +206,7 @@ export function ImageLightbox({
       {hasMultiple ? (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative z-10 px-4 py-3 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex justify-center"
+          className="relative z-20 px-4 py-3 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex justify-center"
         >
           <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-0.5">
             {safeImages.map((src, idx) => (

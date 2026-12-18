@@ -1,6 +1,7 @@
 import type express from 'express';
 import type Database from 'better-sqlite3';
 import {
+  CANONICAL_ORIGIN,
   STATIC_INDEXABLE_ROUTES,
   SUPPORTED_LANGUAGES,
   buildLocalizedPath,
@@ -11,6 +12,7 @@ import {
 import {
   getVehicleTransmissionsMap,
   getWebsiteSettings,
+  hydrateVehicle,
   toPublicVehicle,
 } from './db';
 import type { Vehicle } from '../src/types/rental';
@@ -34,24 +36,34 @@ function escapeXml(value: string): string {
 }
 
 export function resolveRequestOrigin(req: express.Request): string {
+  const host = req.get('host');
+  if (host) {
+    const cleanHost = host.split(':')[0].toLowerCase();
+    if (cleanHost === 'bnloc.com' || cleanHost === 'www.bnloc.com') {
+      return CANONICAL_ORIGIN;
+    }
+  }
   const configured = process.env.APP_URL?.trim();
   if (
     configured &&
     configured !== 'MY_APP_URL' &&
     /^https?:\/\/.+/i.test(configured)
   ) {
-    return configured.replace(/\/+$/, '');
+    const cleanConfigured = configured.replace(/\/+$/, '');
+    if (/^https?:\/\/(www\.)?bnloc\.com$/i.test(cleanConfigured)) {
+      return CANONICAL_ORIGIN;
+    }
+    return cleanConfigured;
   }
   const forwardedProto = req.headers['x-forwarded-proto'];
   const proto =
     typeof forwardedProto === 'string' && forwardedProto.length > 0
       ? forwardedProto.split(',')[0].trim()
       : req.protocol || 'https';
-  const host = req.get('host');
   if (host) {
     return `${proto}://${host}`.replace(/\/+$/, '');
   }
-  return 'https://www.bnloc.com';
+  return CANONICAL_ORIGIN;
 }
 
 function loadPublicVehiclesForSeo(dbInstance: Database.Database): Vehicle[] {
@@ -61,23 +73,7 @@ function loadPublicVehiclesForSeo(dbInstance: Database.Database): Vehicle[] {
   const transMap = getVehicleTransmissionsMap(rows.map((r) => Number(r.id)));
   return rows.map((row) => {
     const id = Number(row.id);
-    const imgs = (() => {
-      try {
-        const parsed = JSON.parse(String(row.images || '[]'));
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
-      }
-    })();
-    const transmissions = transMap.get(id) || [];
-    const hydrated: Vehicle = {
-      ...(row as unknown as Vehicle),
-      air_conditioning: Boolean(row.air_conditioning),
-      featured: Boolean(row.featured),
-      active: Boolean(row.active),
-      images: imgs,
-      transmissions,
-    };
+    const hydrated = hydrateVehicle(row, transMap.get(id));
     return toPublicVehicle(hydrated);
   });
 }
@@ -90,9 +86,19 @@ export function buildRobotsTxt(origin: string): string {
     'Disallow: /admin',
     'Disallow: /admin/',
     'Disallow: /login',
+    'Disallow: /login/',
+    'Disallow: /en/admin',
+    'Disallow: /en/login',
+    'Disallow: /ar/admin',
+    'Disallow: /ar/login',
     'Disallow: /book',
     'Disallow: /book/',
+    'Disallow: /en/book',
+    'Disallow: /en/book/',
+    'Disallow: /ar/book',
+    'Disallow: /ar/book/',
     'Disallow: /api/',
+    'Disallow: /uploads/documents/',
     '',
     `Sitemap: ${cleanOrigin}/sitemap.xml`,
     '',
@@ -181,6 +187,9 @@ export function shouldHandleSeoHtmlRequest(req: express.Request): boolean {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
   const p = req.path || '/';
   if (
+    p === '/hero.html' ||
+    p === '/trust-badges' ||
+    p.startsWith('/trust-badges/') ||
     p.startsWith('/api') ||
     p.startsWith('/assets/') ||
     p.startsWith('/uploads/') ||
@@ -204,7 +213,7 @@ export function renderSeoHtml(
   templateHtml: string,
   req: express.Request,
   dbInstance: Database.Database
-): { html: string; route: ParsedRoute } {
+): { html: string; route: ParsedRoute; notFound: boolean } {
   const origin = resolveRequestOrigin(req);
   const route = parseRoutePath(req.path, 'fr');
   const settings = getWebsiteSettings();
@@ -215,12 +224,15 @@ export function renderSeoHtml(
       ? vehicles.find((v) => v.slug.toLowerCase() === route.slug!.toLowerCase()) || null
       : null;
 
+  const notFound = route.kind === 'vehicle' && !matchedVehicle;
+
   const meta = buildSeoMetadata({
     origin,
     route,
     settings,
     vehicles,
     vehicle: matchedVehicle,
+    notFound,
   });
 
   const dir = route.lang === 'ar' ? 'rtl' : 'ltr';
@@ -239,6 +251,13 @@ export function renderSeoHtml(
     .map(
       (alt) =>
         `    <link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(alt.href)}" />`
+    )
+    .join('\n');
+
+  const ogAlternateTags = meta.ogAlternateLocales
+    .map(
+      (loc) =>
+        `    <meta property="og:locale:alternate" content="${escapeHtml(loc)}" />`
     )
     .join('\n');
 
@@ -278,6 +297,7 @@ export function renderSeoHtml(
     `    <meta property="og:image" content="${escapeHtml(meta.ogImage)}" />`,
     `    <meta property="og:site_name" content="${escapeHtml(meta.siteName)}" />`,
     `    <meta property="og:locale" content="${escapeHtml(meta.ogLocale)}" />`,
+    ogAlternateTags,
     `    <meta name="twitter:card" content="summary_large_image" />`,
     `    <meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
     `    <meta name="twitter:description" content="${escapeHtml(meta.description)}" />`,
@@ -301,11 +321,12 @@ export function renderSeoHtml(
     .replace(/<link\s+rel=["']canonical["'][\s\S]*?\/>/gi, '')
     .replace(/<link\s+rel=["']alternate["'][^>]*hreflang=[\s\S]*?\/>/gi, '')
     .replace(/<meta\s+property=["']og:[^"']+["'][\s\S]*?\/>/gi, '')
-    .replace(/<meta\s+name=["']twitter:[^"']+["'][\s\S]*?\/>/gi, '');
+    .replace(/<meta\s+name=["']twitter:[^"']+["'][\s\S]*?\/>/gi, '')
+    .replace(/<script\s+id=["']bnloc-jsonld["'][\s\S]*?<\/script>/gi, '');
 
   html = html.replace('</head>', `${injectedHead}\n  </head>`);
 
-  if (route.indexable) {
+  if (route.indexable && !notFound) {
     const vehicleLinksHtml = vehicles
       .map(
         (v) =>
@@ -324,7 +345,6 @@ export function renderSeoHtml(
           <ul>
             <li><a href="${escapeHtml(buildLocalizedPath('/', route.lang))}">Accueil</a></li>
             <li><a href="${escapeHtml(buildLocalizedPath('/car-rental-marrakech', route.lang))}">Car rental Marrakech</a></li>
-            <li><a href="${escapeHtml(buildLocalizedPath('/marrakech-airport-car-rental', route.lang))}">Marrakech airport car rental</a></li>
             <li><a href="${escapeHtml(buildLocalizedPath('/automatic-car-rental-marrakech', route.lang))}">Automatic car rental Marrakech</a></li>
             <li><a href="${escapeHtml(buildLocalizedPath('/fleet', route.lang))}">Our fleet</a></li>
             <li><a href="${escapeHtml(buildLocalizedPath('/contact', route.lang))}">Contact us</a></li>
@@ -337,5 +357,5 @@ export function renderSeoHtml(
     html = html.replace('<div id="root"></div>', `<div id="root"></div>\n${noscriptBlock}`);
   }
 
-  return { html, route };
+  return { html, route, notFound };
 }

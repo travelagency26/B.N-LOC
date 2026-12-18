@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BN.LOC – Car Rental in Marrakech and Morocco</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;800&family=Outfit:wght@500;800&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: #0a0a0a;
+      color: #ffffff;
+      font-family: "Outfit", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    html[lang="ar"] body,
+    html[lang="ar"] .hero__badge,
+    html[lang="ar"] .txt-mask-reveal,
+    html[lang="ar"] .hero__subtitle {
+      font-family: "Cairo", system-ui, sans-serif;
+    }
+
+    .hero {
+      position: relative;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      text-align: center;
+      background: #0a0a0a;
+      /* BACKGROUND PHOTO PLACEHOLDER: add url('your-car-fleet-photo-at-dusk.jpg') as the last background-image layer */
+      background-image:
+        linear-gradient(180deg, rgba(10, 10, 10, 0.6) 0%, rgba(10, 10, 10, 0.95) 100%),
+        radial-gradient(circle at 50% 45%, rgba(10, 10, 10, 0.35) 0%, rgba(10, 10, 10, 0.88) 100%);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+
+    .hero__content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .lang-switcher {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 5;
+      display: inline-flex;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 9999px;
+      background: rgba(20, 20, 22, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(12px);
+    }
+
+    .lang-switcher button {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      color: rgba(255, 255, 255, 0.78);
+      font-family: "Outfit", system-ui, sans-serif;
+      font-weight: 800;
+      font-size: 0.75rem;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .lang-switcher button:hover {
+      color: #ffffff;
+    }
+
+    .lang-switcher button[aria-pressed="true"] {
+      background: rgba(212, 175, 55, 0.16);
+      border-color: #d4af37;
+      color: #d4af37;
+    }
+
+    .hero__badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 18px;
+      margin-bottom: 24px;
+      border-radius: 9999px;
+      background: rgba(20, 20, 22, 0.75);
+      border: 1px solid #d4af37;
+      color: #d4af37;
+      font-size: clamp(0.72rem, 1vw + 0.35rem, 0.85rem);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .txt-mask-reveal {
+      font-size: clamp(2.2rem, 6vw, 4.25rem);
+      font-family: "Outfit", system-ui, sans-serif;
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin: 0 0 16px;
+      text-wrap: balance;
+    }
+
+    .accent {
+      color: #d4af37;
+      font-style: normal;
+    }
+
+    .txt-mask-reveal > span { display: block; overflow: hidden; padding-bottom: 0.08em; }
+    /* Change 0.9s to 3s to test the motion. */
+    .txt-mask-reveal > span > span { display: block; transform: translateY(110%); animation: txt-mask-reveal-up 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+    .txt-mask-reveal > span:nth-child(2) > span { animation-delay: 0.15s; }
+    @keyframes txt-mask-reveal-up { from { transform: translateY(110%); } to { transform: translateY(0); } }
+
+    .hero__subtitle {
+      color: rgba(255, 255, 255, 0.85);
+      font-weight: 500;
+      font-size: clamp(1rem, 2.2vw, 1.35rem);
+      line-height: 1.5;
+      margin: 0;
+      text-wrap: balance;
+      min-height: 1.5em;
+    }
+
+    .caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.15em; background: #d4af37; animation: caret-blink 0.7s step-end infinite; }
+    @keyframes caret-blink { 50% { opacity: 0; } }
+    .caret.done { display: none; }
+
+    @media (prefers-reduced-motion: reduce) { .txt-mask-reveal > span > span { animation-duration: 0.3s; } .caret { display: none; } }
+  </style>
+</head>
+<body>
+  <main class="hero">
+    <nav class="lang-switcher" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+      <button type="button" data-lang="ar" aria-pressed="false">AR</button>
+    </nav>
+
+    <div class="hero__content">
+      <div class="hero__badge" id="badge">★ SAVE 20% WHEN YOU BOOK ONLINE</div>
+
+      <h1 class="txt-mask-reveal" id="heading"><span><span>Car Rental in Marrakech and</span></span><span><span>Morocco with <em class="accent">BN.LOC</em></span></span></h1>
+
+      <h2 class="hero__subtitle" id="subtitle">Travel with freedom, enjoy comfort and discover Morocco.</h2>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var T = {
+        en: {
+          badge: "★ SAVE 20% WHEN YOU BOOK ONLINE",
+          line1: "Car Rental in Marrakech and",
+          line2: "Morocco with <em class=\"accent\">BN.LOC</em>",
+          sub: "Travel with freedom, enjoy comfort and discover Morocco."
+        },
+        fr: {
+          badge: "★ ÉCONOMISEZ 20 % EN RÉSERVANT EN LIGNE",
+          line1: "Location de voiture à Marrakech",
+          line2: "et au Maroc avec <em class=\"accent\">BN.LOC</em>",
+          sub: "Voyagez en toute liberté, profitez du confort et découvrez le Maroc."
+        },
+        ar: {
+          badge: "★ وفر 20% عند الحجز عبر الإنترنت",
+          line1: "تأجير السيارات في مراكش",
+          line2: "والمغرب مع <em class=\"accent\">BN.LOC</em>",
+          sub: "سافر بكل حرية، واستمتع بالراحة واكتشف المغرب."
+        }
+      };
+
+      var badgeEl = document.getElementById("badge");
+      var headingEl = document.getElementById("heading");
+      var subtitleEl = document.getElementById("subtitle");
+      var buttons = document.querySelectorAll(".lang-switcher button[data-lang]");
+      var timer = null;
+
+      function startTypewriter(text, isFirstLoad) {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+
+        if (!subtitleEl) return;
+
+        var typedSpan = document.createElement("span");
+        var caretSpan = document.createElement("span");
+        caretSpan.className = "caret";
+        caretSpan.setAttribute("aria-hidden", "true");
+
+        subtitleEl.textContent = "";
+        subtitleEl.appendChild(typedSpan);
+        subtitleEl.appendChild(caretSpan);
+
+        var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduced) {
+          typedSpan.textContent = text;
+          caretSpan.classList.add("done");
+          return;
+        }
+
+        var chars = Array.from(text);
+        var index = 0;
+
+        function tick() {
+          if (index < chars.length) {
+            index += 1;
+            typedSpan.textContent = chars.slice(0, index).join("");
+            var delay = 40 + Math.floor(Math.random() * 26);
+            timer = setTimeout(tick, delay);
+          } else {
+            caretSpan.classList.add("done");
+            timer = null;
+          }
+        }
+
+        if (isFirstLoad) {
+          timer = setTimeout(tick, 1100);
+        } else {
+          tick();
+        }
+      }
+
+      function setLanguage(lang, isFirstLoad) {
+        var key = T[lang] ? lang : "en";
+        var data = T[key];
+
+        document.documentElement.lang = key;
+        document.documentElement.dir = key === "ar" ? "rtl" : "ltr";
+
+        for (var i = 0; i < buttons.length; i += 1) {
+          var btn = buttons[i];
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-lang") === key ? "true" : "false");
+        }
+
+        if (badgeEl) {
+          badgeEl.textContent = data.badge;
+        }
+
+        if (headingEl) {
+          headingEl.innerHTML =
+            "<span><span>" + data.line1 + "</span></span>" +
+            "<span><span>" + data.line2 + "</span></span>";
+        }
+
+        try {
+          localStorage.setItem("bnloc-lang", key);
+        } catch (e) {}
+
+        startTypewriter(data.sub, isFirstLoad);
+      }
+
+      for (var i = 0; i < buttons.length; i += 1) {
+        (function (btn) {
+          btn.addEventListener("click", function () {
+            setLanguage(btn.getAttribute("data-lang"), false);
+          });
+        })(buttons[i]);
+      }
+
+      var saved = null;
+      try {
+        saved = localStorage.getItem("bnloc-lang");
+      } catch (e) {}
+
+      setLanguage(saved || "en", true);
+    })();
+  </script>
+</body>
+</html>

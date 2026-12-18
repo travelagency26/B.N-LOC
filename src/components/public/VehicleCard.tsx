@@ -10,6 +10,7 @@ import type {
 import { formatCurrency, type CurrencyRates } from '../../lib/rentalLogic';
 import {
   getCategoryBadgeStyle,
+  resolveVehicleFuelType,
   translateCategory,
   translateFuel,
   translateShortTransmission,
@@ -24,6 +25,7 @@ interface VehicleCardProps {
   rates: CurrencyRates;
   onViewDetails: (vehicle: Vehicle, transmission?: TransmissionType) => void;
   onReserve: (vehicle: Vehicle, transmission?: TransmissionType) => void;
+  showFeaturedBadge?: boolean;
 }
 
 export function VehicleCard({
@@ -33,6 +35,7 @@ export function VehicleCard({
   rates,
   onViewDetails,
   onReserve,
+  showFeaturedBadge = false,
 }: VehicleCardProps) {
   const enabledTrans = useMemo<VehicleTransmissionOption[]>(() => {
     if (vehicle.transmissions && vehicle.transmissions.length > 0) {
@@ -94,7 +97,7 @@ export function VehicleCard({
   const acYes = lang === 'en' ? 'Yes' : lang === 'ar' ? 'نعم' : 'Oui';
   const acNo = lang === 'en' ? 'No' : lang === 'ar' ? 'لا' : 'Non';
   const shortTrans = translateShortTransmission(activeTrans, lang);
-  const fuelLabel = translateFuel(vehicle.fuel_type, lang);
+  const fuelLabel = translateFuel(resolveVehicleFuelType(vehicle, activeTrans), lang);
   const categoryLabel = translateCategory(vehicle.category, lang);
 
   return (
@@ -123,26 +126,26 @@ export function VehicleCard({
 
         {/* Category Badge */}
         <span
-          className={`absolute top-3 start-3 px-2.5 py-1 rounded-full border text-[11px] font-semibold tracking-wide backdrop-blur-xs ${getCategoryBadgeStyle(vehicle.category).overlay}`}
+          className={`absolute top-3 start-3 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide ${getCategoryBadgeStyle(vehicle.category).overlay}`}
         >
-          {categoryLabel}
+          <span>{categoryLabel}</span>
         </span>
 
-        {/* Featured Gold Star Badge */}
-        {vehicle.featured && (
+        {/* Featured Frosted Glass Star Badge */}
+        {showFeaturedBadge && vehicle.featured && (
           <span
             title={featuredTitle}
-            className="absolute top-3 end-3 w-7 h-7 rounded-full bg-[#D9B44A] text-[#0A0A0A] flex items-center justify-center shadow-sm"
+            className="bn-star-frosted-glass absolute top-3 end-3 w-7 h-7 rounded-full flex items-center justify-center"
           >
-            <Star className="w-3.5 h-3.5 fill-current" />
+            <Star className="w-3.5 h-3.5 fill-current drop-shadow-[0_1px_1px_rgba(0,0,0,0.1)]" />
           </span>
         )}
 
-        {/* Unavailable indicator if dates conflict (NO Available badge) */}
+        {/* Unavailable indicator if dates conflict */}
         {isUnavailable && (
           <span
             data-testid={`vehicle-status-${vehicle.id}`}
-            className="absolute bottom-2.5 start-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600/90 text-white text-[11px] font-semibold backdrop-blur-xs"
+            className="absolute bottom-2.5 start-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600/90 text-white text-[11px] font-semibold backdrop-blur-[12px]"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-200" />
             {unavailLabel}
@@ -151,14 +154,14 @@ export function VehicleCard({
       </button>
 
       {/* Card Content */}
-      <div className="p-4 flex-1 flex flex-col justify-between gap-3.5">
+      <div className="bg-[#FAFAFA] p-4 flex-1 flex flex-col justify-between gap-3.5">
         {/* Title + Emerald Price */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="font-bold text-[#0A0A0A] text-[15px] leading-snug truncate">
+            <h3 className="font-bold text-[#0A0A0A] text-[15px] leading-snug break-words">
               {vehicle.name}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5 truncate">
+            <p className="text-xs text-slate-500 mt-0.5 leading-snug break-words">
               {vehicle.brand} {vehicle.model} · {vehicle.year}
             </p>
           </div>
@@ -178,7 +181,7 @@ export function VehicleCard({
           <div
             role="group"
             aria-label={lang === 'en' ? 'Transmission' : lang === 'ar' ? 'ناقل الحركة' : 'Transmission'}
-            className="grid grid-cols-2 gap-1.5 bg-slate-100 border border-slate-200/70 rounded-xl p-1"
+            className="bn-trans-neumorph-track grid grid-cols-2 gap-1.5 rounded-xl p-1"
           >
             {enabledTrans.map((opt) => {
               const isSelected = opt.transmission === activeTrans;
@@ -191,12 +194,12 @@ export function VehicleCard({
                   disabled={optUnavailable}
                   onClick={() => setSelectedTrans(opt.transmission)}
                   data-testid={`card-trans-${vehicle.id}-${opt.transmission}`}
-                  className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all flex items-center justify-center gap-1 ${
+                  className={`px-2 py-1.5 rounded-lg text-[11px] flex items-center justify-center gap-1 ${
                     optUnavailable
                       ? 'text-slate-400 opacity-55 cursor-not-allowed'
                       : isSelected
-                        ? 'bg-[#046C4E] text-white font-bold shadow-xs cursor-pointer'
-                        : 'text-slate-600 hover:text-[#0A0A0A] hover:bg-white/70 cursor-pointer'
+                        ? 'bn-trans-neumorph-btn--active font-bold cursor-pointer'
+                        : 'bn-trans-neumorph-btn font-semibold cursor-pointer'
                   }`}
                 >
                   <span className="truncate">{translateShortTransmission(opt.transmission, lang)}</span>
@@ -206,31 +209,34 @@ export function VehicleCard({
           </div>
         )}
 
-        {/* 4 Spec Mini-Columns */}
-        <div className="grid grid-cols-4 gap-1 bg-slate-50 border border-slate-100 rounded-xl p-2 text-center">
-          <div className="flex flex-col items-center gap-0.5">
-            <Cog className="w-3.5 h-3.5 text-[#046C4E]" />
-            <span className="text-[11px] font-medium text-[#0A0A0A] truncate max-w-full">
-              {shortTrans}
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-0.5">
-            <Fuel className="w-3.5 h-3.5 text-[#046C4E]" />
-            <span className="text-[11px] font-medium text-[#0A0A0A] truncate max-w-full">
-              {fuelLabel}
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-0.5">
-            <Users className="w-3.5 h-3.5 text-[#046C4E]" />
-            <span className="text-[11px] font-medium text-[#0A0A0A] tabular-nums">
-              {vehicle.seats}
-            </span>
-          </div>
-          <div className="flex flex-col items-center gap-0.5">
-            <Snowflake className="w-3.5 h-3.5 text-[#046C4E]" />
-            <span className="text-[11px] font-medium text-[#0A0A0A]">
-              {vehicle.air_conditioning ? acYes : acNo}
-            </span>
+        {/* 4 Spec Mini-Columns — #F1F5F9 Glassmorphism Panel */}
+        <div className="bn-spec-glass-wrap">
+          <div aria-hidden="true" className="bn-spec-glass-backdrop" />
+          <div className="grid grid-cols-4 gap-1 bn-spec-glass-card py-2.5 px-2 text-center text-[#1E293B]">
+            <div className="relative z-10 flex flex-col items-center gap-0.5">
+              <Cog className="w-3.5 h-3.5 text-[#B9932C]" />
+              <span className="bn-spec-glass-label text-[11px] font-semibold text-[#1E293B] truncate max-w-full">
+                {shortTrans}
+              </span>
+            </div>
+            <div className="relative z-10 flex flex-col items-center gap-0.5">
+              <Fuel className="w-3.5 h-3.5 text-[#B9932C]" />
+              <span className="bn-spec-glass-label text-[11px] font-semibold text-[#1E293B] truncate max-w-full">
+                {fuelLabel}
+              </span>
+            </div>
+            <div className="relative z-10 flex flex-col items-center gap-0.5">
+              <Users className="w-3.5 h-3.5 text-[#B9932C]" />
+              <span className="bn-spec-glass-label text-[11px] font-semibold text-[#1E293B] tabular-nums">
+                {vehicle.seats}
+              </span>
+            </div>
+            <div className="relative z-10 flex flex-col items-center gap-0.5">
+              <Snowflake className="w-3.5 h-3.5 text-[#B9932C]" />
+              <span className="bn-spec-glass-label text-[11px] font-semibold text-[#1E293B]">
+                {vehicle.air_conditioning ? acYes : acNo}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -239,7 +245,7 @@ export function VehicleCard({
           <button
             type="button"
             onClick={() => onViewDetails(vehicle, activeTrans)}
-            className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-slate-200 text-[#0A0A0A] text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+            className="bn-btn-neumorph min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
           >
             {detailsLabel}
           </button>
@@ -247,7 +253,7 @@ export function VehicleCard({
             type="button"
             disabled={isUnavailable}
             onClick={() => onReserve(vehicle, activeTrans)}
-            className="min-h-[42px] px-3 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="bn-btn-neumorph-emerald min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold cursor-pointer"
           >
             {isUnavailable ? unavailLabel : reserveLabel}
           </button>

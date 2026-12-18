@@ -76,6 +76,8 @@ export interface DatePickerProps {
   onOpenChange?: (nextOpen: boolean) => void;
   onUnavailableSelect?: (isoDate: string) => boolean | void;
   popupError?: string | null;
+  placeholder?: string;
+  error?: string | null;
   variant?: 'hero' | 'fleet' | 'booking';
   align?: 'start' | 'end' | 'responsive-return';
   showAvailabilityIndicators?: boolean;
@@ -97,6 +99,8 @@ export function DatePicker({
   onOpenChange,
   onUnavailableSelect,
   popupError = null,
+  placeholder,
+  error = null,
   variant = 'booking',
   align = 'start',
   showAvailabilityIndicators = false,
@@ -171,32 +175,36 @@ export function DatePicker({
     if (result === false) return;
 
     setLocalError(null);
-    onChange(iso);
     setOpen(false);
+    onChange(iso);
   };
 
   const isHero = variant === 'hero';
+  const isFleet = variant === 'fleet';
 
   const labelCls = isHero
     ? 'block text-[11px] leading-4 font-bold uppercase tracking-wider text-white/85 mb-1.5'
-    : variant === 'fleet'
-      ? 'block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1'
+    : isFleet
+      ? 'block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5'
       : 'block text-xs font-semibold text-slate-700 mb-1.5';
 
-  const triggerSizeBgCls =
-    variant === 'fleet'
-      ? 'min-h-[42px] px-3 py-2 bg-white text-[#0A0A0A]'
-      : isHero
-        ? 'min-h-[44px] px-3 py-2 bg-[#161616] text-white'
-        : 'min-h-[44px] px-3.5 py-2.5 bg-white text-[#0A0A0A]';
-
-  const triggerStateCls = isOpen
-    ? isHero
-      ? 'border-[#D9B44A] ring-2 ring-[#D9B44A]/30'
-      : 'border-[#046C4E] ring-2 ring-[#046C4E]/20'
+  const triggerSizeBgCls = isFleet
+    ? 'bn-fleet-neu-control min-h-[42px] px-3 py-2 text-white'
     : isHero
-      ? 'border-white/15 focus:border-[#D9B44A] focus:ring-2 focus:ring-[#D9B44A]/30'
-      : 'border-slate-200 focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20';
+      ? 'min-h-[44px] px-3 py-2 bg-[#161616]/85 backdrop-blur-[12px] text-white border'
+      : 'min-h-[44px] px-3.5 py-2.5 bg-white text-[#0A0A0A] border';
+
+  const triggerStateCls = isFleet
+    ? ''
+    : isOpen
+      ? isHero
+        ? 'border-[#D9B44A] ring-2 ring-[#D9B44A]/30'
+        : 'border-[#B9932C] ring-2 ring-[#D9B44A]/25'
+      : error
+        ? 'border-rose-500 ring-2 ring-rose-500/15'
+        : isHero
+          ? 'border-white/15 focus:border-[#D9B44A] focus:ring-2 focus:ring-[#D9B44A]/30'
+          : 'border-slate-200 focus:border-[#B9932C] focus:ring-2 focus:ring-[#D9B44A]/25';
 
   const alignClass =
     align === 'end'
@@ -215,36 +223,52 @@ export function DatePicker({
         type="button"
         data-testid={testId || id}
         data-value={value}
+        data-open={isOpen ? 'true' : 'false'}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
+        aria-invalid={Boolean(error)}
         onClick={() => setOpen(!isOpen)}
-        className={`w-full ${triggerSizeBgCls} text-sm border rounded-xl flex items-center justify-between gap-2 focus:outline-none cursor-pointer transition-colors ${triggerStateCls}`}
+        className={`w-full ${triggerSizeBgCls} text-sm rounded-xl flex items-center justify-between gap-2 focus:outline-none cursor-pointer transition-colors ${triggerStateCls}`}
       >
-        <span dir="ltr" className={`tabular-nums font-normal ${isHero ? 'text-white' : 'text-[#0A0A0A]'}`}>
-          {formatDisplayDate(value)}
+        <span
+          dir={value ? 'ltr' : undefined}
+          className={`tabular-nums truncate ${
+            value
+              ? isHero || isFleet
+                ? 'text-white font-semibold'
+                : 'text-[#0A0A0A] font-medium'
+              : 'text-slate-400 font-normal'
+          }`}
+        >
+          {value ? formatDisplayDate(value) : placeholder || copy.selectDate}
         </span>
         <CalendarIcon
-          className={`w-4 h-4 shrink-0 ${isHero ? 'text-[#D9B44A]' : 'text-[#046C4E]'}`}
-          strokeWidth={1.75}
+          className={`w-4 h-4 shrink-0 ${isHero ? 'text-[#D9B44A]' : isFleet ? 'text-[#10b981]' : 'text-[#B9932C]'}`}
+          strokeWidth={1.85}
           aria-hidden="true"
         />
       </button>
+      {error && !isOpen && (
+        <p role="alert" className="text-[11px] font-medium text-rose-600 mt-1">
+          {error}
+        </p>
+      )}
 
       {isOpen && (
         <div
           role="dialog"
           aria-label={copy.title}
           data-testid={popupTestId || `${testId || id}-popup`}
-          className={`absolute ${alignClass} top-full mt-1.5 z-50 w-[296px] sm:w-[310px] max-w-[calc(100vw-2rem)] rounded-2xl p-3.5 border ${
-            isHero
-              ? 'bg-[#141414] border-[#D9B44A]/35 text-white shadow-[0_16px_40px_rgba(0,0,0,0.65)]'
-              : 'bg-white border-slate-200 text-[#0A0A0A] shadow-[0_12px_32px_rgba(10,10,10,0.16)]'
+          className={`absolute ${alignClass} top-full mt-1.5 z-50 w-[296px] sm:w-[310px] max-w-[calc(100vw-2rem)] rounded-2xl p-3.5 ${
+            isHero || isFleet
+              ? 'border backdrop-blur-[16px] bg-[#15161d]/98 border-white/15 text-white shadow-[0_18px_44px_rgba(0,0,0,0.65)]'
+              : 'bn-dropdown-opaque-glass text-[#0A0A0A]'
           }`}
         >
           {/* Month Header */}
           <div
             className={`flex items-center justify-between gap-2 pb-2.5 mb-2 border-b ${
-              isHero ? 'border-white/10' : 'border-slate-100'
+              isHero || isFleet ? 'border-white/10' : 'border-slate-100'
             }`}
           >
             <button
@@ -252,16 +276,22 @@ export function DatePicker({
               aria-label={copy.prevMonth}
               disabled={!canGoPrev}
               onClick={() => canGoPrev && setVisibleMonth((m) => shiftMonthKey(m, -1))}
-              className={`w-8 h-8 rounded-lg border disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-8 h-8 rounded-lg border disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition-colors ${
                 isHero
                   ? 'border-white/15 bg-[#1D1D1D] hover:bg-white/10 text-[#D9B44A]'
-                  : 'border-slate-200 bg-white hover:bg-slate-50 text-[#0A0A0A]'
+                  : isFleet
+                    ? 'border-white/15 bg-white/5 hover:bg-white/10 text-white'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-[#0A0A0A]'
               }`}
             >
               <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
             </button>
 
-            <div className={`text-xs sm:text-sm font-bold capitalize ${isHero ? 'text-white' : 'text-[#0A0A0A]'}`}>
+            <div
+              className={`text-xs sm:text-sm font-bold capitalize ${
+                isHero || isFleet ? 'text-white' : 'text-[#0A0A0A]'
+              }`}
+            >
               {formatMonthHeading(visibleMonth, lang)}
             </div>
 
@@ -272,7 +302,9 @@ export function DatePicker({
               className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 isHero
                   ? 'border-white/15 bg-[#1D1D1D] hover:bg-white/10 text-[#D9B44A]'
-                  : 'border-slate-200 bg-white hover:bg-slate-50 text-[#0A0A0A]'
+                  : isFleet
+                    ? 'border-white/15 bg-white/5 hover:bg-white/10 text-white'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-[#0A0A0A]'
               }`}
             >
               <ChevronRight className="w-4 h-4 rtl:rotate-180" />
@@ -318,29 +350,35 @@ export function DatePicker({
 
               let btnClass = isHero
                 ? 'bg-transparent text-slate-200 border-transparent hover:bg-[#D9B44A]/15 hover:text-[#D9B44A] hover:border-[#D9B44A]/35 cursor-pointer font-medium'
-                : 'bg-transparent text-[#0A0A0A] border-transparent hover:bg-emerald-50 hover:text-[#046C4E] hover:border-emerald-200 cursor-pointer font-medium';
+                : isFleet
+                  ? 'bg-transparent text-slate-200 border-transparent hover:bg-white/10 hover:text-white cursor-pointer font-medium'
+                  : 'bg-transparent text-[#0A0A0A] border-transparent hover:bg-[#FEF7E0] hover:text-[#B9932C] hover:border-[#D9B44A]/40 cursor-pointer font-medium';
               let stateLabel = copy.availableLegend;
 
               if (isPastOrBeforeMin) {
                 stateLabel = copy.pastLegend;
-                btnClass = isHero
+                btnClass = isHero || isFleet
                   ? 'bg-transparent text-slate-600 border-transparent cursor-not-allowed'
                   : 'bg-transparent text-slate-300 border-transparent cursor-not-allowed';
               } else if (isOccupied) {
                 stateLabel = copy.unavailableLegend;
-                btnClass = isHero
+                btnClass = isHero || isFleet
                   ? 'bg-rose-500/15 text-rose-400 border-rose-500/30 line-through cursor-not-allowed'
                   : 'bg-rose-50 text-rose-400 border-rose-200 line-through cursor-not-allowed';
               } else if (isSelected) {
                 stateLabel = copy.selectedLegend;
                 btnClass = isHero
                   ? 'bg-[#D9B44A] text-[#0A0A0A] border-[#D9B44A] font-bold shadow-xs cursor-pointer'
-                  : 'bg-[#046C4E] text-white border-[#046C4E] font-bold shadow-xs cursor-pointer';
+                  : isFleet
+                    ? 'bg-[#046146] text-white border-[#046146] font-bold shadow-xs cursor-pointer'
+                    : 'bg-[#D9B44A] text-[#0A0A0A] border-[#B9932C] font-bold shadow-xs cursor-pointer';
               } else if (isInRange) {
                 stateLabel = copy.selectedLegend;
                 btnClass = isHero
                   ? 'bg-[#D9B44A]/20 text-[#D9B44A] border-[#D9B44A]/40 font-semibold cursor-pointer'
-                  : 'bg-[#046C4E]/15 text-[#046C4E] border-[#046C4E]/30 font-semibold cursor-pointer';
+                  : isFleet
+                    ? 'bg-[#046146]/30 text-emerald-300 border-[#046146]/45 font-semibold cursor-pointer'
+                    : 'bg-[#D9B44A]/20 text-[#9A7418] border-[#D9B44A]/45 font-semibold cursor-pointer';
               }
 
               return (
@@ -371,12 +409,8 @@ export function DatePicker({
                         isOccupied
                           ? 'bg-rose-400'
                           : isSelected
-                            ? isHero
-                              ? 'bg-[#0A0A0A]'
-                              : 'bg-white'
-                            : isHero
-                              ? 'bg-[#D9B44A]'
-                              : 'bg-[#046C4E]'
+                            ? 'bg-white'
+                            : 'bg-[#046C4E]'
                       }`}
                     />
                   )}
@@ -391,7 +425,7 @@ export function DatePicker({
               role="alert"
               className={`mt-2.5 p-2 rounded-lg text-[11px] flex items-start gap-1.5 border ${
                 isHero
-                  ? 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+                  ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
                   : 'bg-rose-50 border-rose-200 text-rose-700'
               }`}
             >
@@ -408,7 +442,7 @@ export function DatePicker({
               }`}
             >
               <span className="inline-flex items-center gap-1">
-                <span className={`w-2 h-2 rounded-full ${isHero ? 'bg-[#D9B44A]' : 'bg-[#046C4E]'}`} />
+                <span className="w-2 h-2 rounded-full bg-[#046C4E]" />
                 {copy.availableLegend}
               </span>
               <span className="inline-flex items-center gap-1">
@@ -416,7 +450,7 @@ export function DatePicker({
                 {copy.unavailableLegend}
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className={`w-2 h-2 rounded-full ${isHero ? 'bg-[#B9932C]' : 'bg-[#03543D]'}`} />
+                <span className={`w-2 h-2 rounded-full ${isFleet ? 'bg-[#046146]' : 'bg-[#D9B44A]'}`} />
                 {copy.selectedLegend}
               </span>
             </div>

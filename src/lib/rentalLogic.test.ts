@@ -308,7 +308,9 @@ test('calculateLocationFees calculates pickup and return delivery fees separatel
 
 test('getDurationDiscountPercent and calculatePriceBreakdown apply tiered long-rental discounts', () => {
   assert.equal(getDurationDiscountPercent(3), 0);
-  assert.equal(getDurationDiscountPercent(7), 10);
+  assert.equal(getDurationDiscountPercent(7), 0);
+  assert.equal(getDurationDiscountPercent(10), 0);
+  assert.equal(getDurationDiscountPercent(11), 10);
   assert.equal(getDurationDiscountPercent(14), 15);
   assert.equal(getDurationDiscountPercent(30), 20);
 
@@ -319,11 +321,25 @@ test('getDurationDiscountPercent and calculatePriceBreakdown apply tiered long-r
     insuranceCode: 'standard',
   });
   assert.equal(sevenDays.basePrice, 2800);
-  assert.equal(sevenDays.discountPercent, 10);
-  assert.equal(sevenDays.discountAmount, 280);
-  assert.equal(sevenDays.discountedBasePrice, 2520);
+  assert.equal(sevenDays.discountPercent, 0);
+  assert.equal(sevenDays.discountAmount, 0);
+  assert.equal(sevenDays.discountedBasePrice, 2800);
   assert.equal(sevenDays.insurancePrice, 700);
-  assert.equal(sevenDays.totalPrice, 3220);
+  assert.equal(sevenDays.totalPrice, 3500);
+
+  const elevenDays = calculatePriceBreakdown({
+    dailyPrice: 400,
+    days: 11,
+    insuranceDailyPrice: 100,
+    insuranceCode: 'standard',
+  });
+  assert.equal(elevenDays.basePrice, 4400);
+  assert.equal(elevenDays.discountPercent, 10);
+  assert.equal(elevenDays.discountAmount, 440);
+  assert.equal(elevenDays.discountedBasePrice, 3960);
+  assert.equal(elevenDays.insuranceDiscountPercent, 10);
+  assert.equal(elevenDays.insurancePrice, 990);
+  assert.equal(elevenDays.totalPrice, 4950);
 
   const thirtyDaysWithCdw = calculatePriceBreakdown({
     dailyPrice: 500,

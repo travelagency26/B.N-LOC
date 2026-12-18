@@ -89,7 +89,7 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
     return (
       <>
         <SeoHeadManager route={ADMIN_SEO_ROUTE} />
-        <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center text-white text-sm">
+        <div className="bn-admin-surface min-h-screen bg-[linear-gradient(90deg,#8399A2,#EEF2F3)] flex items-center justify-center text-slate-800 text-sm">
           Vérification de session...
         </div>
       </>
@@ -118,35 +118,37 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
   const triggerRefresh = () => setRefreshSignal((n) => n + 1);
 
   const SidebarContent = (
-    <div className="h-full flex flex-col bg-[#0A0A0A] text-white">
-      {/* Brand header matching screenshot */}
-      <div className="px-5 py-5 flex items-center justify-between border-b border-white/8">
+    <div className="h-full flex flex-col bg-[#0A0A0A] border-r border-white/10 text-white">
+      <div className="px-5 py-5 flex items-center justify-between border-b border-white/10">
         <div className="flex items-center gap-3">
-          <div className="bg-black rounded-lg px-2 py-1 border border-[#D9B44A]/30 shrink-0">
+          <div className="w-[88px] h-[44px] bg-black rounded-xl p-1 border border-[#D9B44A]/55 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
             <img
-              src="/assets/aistudio/bn_loc_logo_black_text_dots_a6826463.png"
+              src="/assets/bnloc-logo-wide-2x.png"
               alt="BN.LOC"
-              className="h-7 w-auto object-contain"
+              width={61}
+              height={28}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-contain"
             />
           </div>
           <div className="leading-tight">
-            <div className="text-sm font-extrabold tracking-tight text-[#D9B44A]">
-              BN.LOC
+            <div className="text-sm font-extrabold tracking-tight text-white">
+              BN<span className="text-[#D9B44A]">.</span>LOC
             </div>
-            <div className="text-[11px] text-slate-400">Location de Voiture</div>
+            <div className="text-[11px] text-[#eef2f3]">Location de Voiture</div>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label="Fermer le menu"
-          className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
+          className="lg:hidden p-1.5 rounded-lg text-[#eef2f3] hover:bg-white/10 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* 6 Navigation Menu Items */}
       <nav aria-label="Menu administration" className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -161,8 +163,8 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-white/12 text-[#D9B44A] font-semibold'
-                  : 'text-slate-300 hover:text-white hover:bg-white/8'
+                  ? 'bg-[#046C4E] text-white font-semibold'
+                  : 'text-[#eef2f3] hover:text-white hover:bg-white/10'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -172,28 +174,27 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
         })}
       </nav>
 
-      {/* Sidebar Bottom matching screenshot */}
       <div className="p-4 border-t border-white/10 space-y-3">
         <div className="px-1">
           <div className="text-xs font-bold text-white truncate">
             <span className="text-[#D9B44A]">BN.LOC</span> Admin
           </div>
-          <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+          <div className="text-[11px] text-[#eef2f3] truncate">admin@bnloc.com</div>
         </div>
 
         <div className="space-y-1">
           <button
             type="button"
             onClick={onBackToSite}
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 text-xs font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[#eef2f3] hover:text-white hover:bg-white/10 text-xs font-medium cursor-pointer transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-3.5 h-3.5 text-[#D9B44A]" />
             Voir le site
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-slate-300 hover:text-rose-200 hover:bg-rose-500/15 text-xs font-medium cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[#eef2f3] hover:text-rose-300 hover:bg-rose-500/15 text-xs font-medium cursor-pointer transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             Déconnexion
@@ -204,30 +205,26 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF6EE] flex">
+    <div className="bn-admin-surface min-h-screen bg-[linear-gradient(90deg,#8399A2,#EEF2F3)] text-[#0A0A0A] flex">
       <SeoHeadManager route={ADMIN_SEO_ROUTE} />
-      {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-60 shrink-0 sticky top-0 h-screen">
         {SidebarContent}
       </aside>
 
-      {/* Mobile Sidebar Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-64 h-full shadow-2xl">{SidebarContent}</div>
+          <div className="w-64 h-full">{SidebarContent}</div>
           <button
             type="button"
             aria-label="Fermer l'arrière-plan"
             onClick={() => setMobileOpen(false)}
-            className="flex-1 bg-black/50"
+            className="flex-1 bg-black/50 backdrop-blur-[12px]"
           />
         </div>
       )}
 
-      {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile Top Bar (52px) */}
-        <header className="lg:hidden sticky top-0 z-30 bg-[#0A0A0A] text-white px-3.5 h-[52px] flex items-center justify-between border-b border-white/10">
+        <header className="lg:hidden sticky top-0 z-30 bg-[#0A0A0A]/90 backdrop-blur-[12px] text-white px-3.5 h-[52px] flex items-center justify-between border-b border-white/15">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -242,7 +239,7 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
           <button
             type="button"
             onClick={onBackToSite}
-            className="min-h-[40px] px-2.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
+            className="min-h-[40px] px-2.5 rounded-lg text-xs font-medium text-[#eef2f3] hover:text-white hover:bg-white/10 cursor-pointer"
           >
             Site
           </button>
@@ -288,10 +285,9 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
         </main>
       </div>
 
-      {/* Mobile Admin Bottom Navigation Bar (58px) */}
       <nav
         aria-label="Navigation rapide administration"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-[58px] bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 px-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-[58px] bg-[#0A0A0A]/90 backdrop-blur-[12px] border-t border-white/15 grid grid-cols-5 px-1"
       >
         {(
           [
@@ -308,8 +304,8 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
               key={tab.id}
               type="button"
               onClick={() => setSection(tab.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] rounded-lg cursor-pointer ${
-                active ? 'text-[#046C4E] font-bold' : 'text-slate-500 font-medium'
+              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] rounded-lg cursor-pointer transition-colors ${
+                active ? 'text-[#D9B44A] font-bold' : 'text-[#eef2f3] font-medium hover:text-white'
               }`}
             >
               <Icon className="w-5 h-5" />
@@ -320,10 +316,10 @@ export function AdminApp({ onBackToSite }: AdminAppProps) {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] rounded-lg cursor-pointer ${
-            section === 'customers' || section === 'settings'
-              ? 'text-[#046C4E] font-bold'
-              : 'text-slate-500 font-medium'
+          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] rounded-lg cursor-pointer transition-colors ${
+            section === 'customers' || section === 'settings' || section === 'hotels_riads'
+              ? 'text-[#D9B44A] font-bold'
+              : 'text-[#eef2f3] font-medium hover:text-white'
           }`}
         >
           <Menu className="w-5 h-5" />

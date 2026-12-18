@@ -1,6 +1,5 @@
-import { jsPDF } from 'jspdf';
 import type { Currency, Language, Reservation, WebsiteSettings } from '../../types/rental';
-import { formatCurrency } from '../../lib/rentalLogic';
+import { calculateRentalDays, formatCurrency } from '../../lib/rentalLogic';
 import {
   PUBLIC_COPY,
   translateLocation,
@@ -85,6 +84,12 @@ export function buildPlainTextReceipt({
   const returnDate = formatReceiptDate(reservation.return_date);
   const pickupTime = reservation.pickup_time || fallbackPickupTime || '10:00';
   const returnTime = reservation.return_time || fallbackReturnTime || '10:00';
+  const daysCount =
+    reservation.days_count ||
+    calculateRentalDays(reservation.pickup_date, reservation.return_date, pickupTime, returnTime) ||
+    1;
+  const bCopy = PUBLIC_COPY[lang].booking;
+  const durationDisplay = `${daysCount} ${daysCount > 1 ? bCopy.dayPlural : bCopy.daySingular}`;
   const pickupDisplay = translateLocation(reservation.pickup_location || 'Agence BN.LOC', lang);
   const returnDisplay = reservation.return_location
     ? translateLocation(reservation.return_location, lang)
@@ -131,6 +136,7 @@ export function buildPlainTextReceipt({
       : []),
     `${rCopy.departure} ${pickupDate} ${pickupTime}`,
     `${rCopy.returnLabel} ${returnDate} ${returnTime}`,
+    `${rCopy.duration} ${durationDisplay}`,
     `${rCopy.location} ${locationDisplay}`,
     '-------------------------',
     ...priceLines,
@@ -144,7 +150,8 @@ export function buildPlainTextReceipt({
   ].join('\n');
 }
 
-export function downloadReservationReceiptPdf(props: ReservationReceiptProps): void {
+export async function downloadReservationReceiptPdf(props: ReservationReceiptProps): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const {
     reservation,
     fallbackClientName,
@@ -182,10 +189,19 @@ export function downloadReservationReceiptPdf(props: ReservationReceiptProps): v
   );
   const whatsappDisplay = pdfSafeText(formatReceiptWhatsapp(settings));
 
+  const daysCount =
+    reservation.days_count ||
+    calculateRentalDays(reservation.pickup_date, reservation.return_date, pickupTime, returnTime) ||
+    1;
+  const pdfBookingCopy = PUBLIC_COPY[pdfLang].booking;
+  const pdfDurationDisplay = `${daysCount} ${
+    daysCount > 1 ? pdfBookingCopy.dayPlural : pdfBookingCopy.daySingular
+  }`;
+
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
-    format: [115, 186],
+    format: [115, 194],
   });
 
   const pageW = 115;
@@ -212,7 +228,7 @@ export function downloadReservationReceiptPdf(props: ReservationReceiptProps): v
 
   // Subtle outer frame for clean print/PDF look
   doc.setFillColor(255, 255, 255);
-  doc.rect(0, 0, pageW, 186, 'F');
+  doc.rect(0, 0, pageW, 194, 'F');
 
   let y = 13;
 
@@ -251,6 +267,7 @@ export function downloadReservationReceiptPdf(props: ReservationReceiptProps): v
       : []),
     { label: rCopy.departure, value: `${pickupDate} ${pickupTime}`, mono: true, bold: true },
     { label: rCopy.returnLabel, value: `${returnDate} ${returnTime}`, mono: true, bold: true },
+    { label: rCopy.duration, value: pdfSafeText(pdfDurationDisplay), bold: true },
     { label: rCopy.location, value: locationText },
   ];
 
@@ -383,6 +400,12 @@ export function ReservationReceipt({
   const returnDate = formatReceiptDate(reservation.return_date);
   const pickupTime = reservation.pickup_time || fallbackPickupTime || '10:00';
   const returnTime = reservation.return_time || fallbackReturnTime || '10:00';
+  const daysCount =
+    reservation.days_count ||
+    calculateRentalDays(reservation.pickup_date, reservation.return_date, pickupTime, returnTime) ||
+    1;
+  const bCopy = PUBLIC_COPY[lang].booking;
+  const durationDisplay = `${daysCount} ${daysCount > 1 ? bCopy.dayPlural : bCopy.daySingular}`;
   const pickupDisplay = translateLocation(reservation.pickup_location || 'Agence BN.LOC', lang);
   const returnDisplay = reservation.return_location
     ? translateLocation(reservation.return_location, lang)
@@ -398,7 +421,7 @@ export function ReservationReceipt({
     >
       {/* Top Double Divider + Brand Header */}
       <div className="border-t-4 border-b-4 border-double border-[#0A0A0A] py-3.5 text-center">
-        <div dir="ltr" className="font-display text-2xl font-extrabold tracking-[0.22em] text-[#B9932C]">
+        <div dir="ltr" className="text-2xl font-extrabold tracking-[0.22em] text-[#B9932C]">
           BN.LOC
         </div>
         <div className="mt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
@@ -446,6 +469,12 @@ export function ReservationReceipt({
             className="font-mono text-[12.5px] font-semibold text-[#0A0A0A] tabular-nums text-end"
           >
             {returnDate} {returnTime}
+          </span>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-slate-500 font-medium shrink-0">{rCopy.duration}</span>
+          <span className="font-semibold text-[#0A0A0A] tabular-nums text-end">
+            {durationDisplay}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-3">
@@ -531,7 +560,7 @@ export function ReservationReceipt({
 
       {/* Total */}
       <div className="border-t border-b border-dashed border-slate-300 py-3.5 flex items-center justify-between gap-3">
-        <span className="font-display text-sm font-extrabold uppercase tracking-[0.14em] text-[#0A0A0A]">
+        <span className="text-sm font-extrabold uppercase tracking-[0.14em] text-[#0A0A0A]">
           {rCopy.total}
         </span>
         <span className="font-mono text-lg font-extrabold text-[#046C4E] tabular-nums">

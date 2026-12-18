@@ -108,14 +108,14 @@ export function HotelSearchField({
     : 'block text-xs font-semibold text-slate-700 mb-1.5';
 
   const inputCls = isHero
-    ? `w-full min-h-[44px] ps-10 pe-10 py-2 text-sm bg-[#161616] text-white placeholder:text-slate-400 border rounded-xl focus:outline-none focus:ring-2 ${
+    ? `w-full min-h-[44px] ps-10 pe-10 py-2 text-sm bg-[#161616]/85 backdrop-blur-[12px] text-white placeholder:text-slate-400 border rounded-xl focus:outline-none focus:ring-2 transition-colors ${
         error
           ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-500/25'
           : 'border-white/15 focus:border-[#D9B44A] focus:ring-[#D9B44A]/30'
       }`
-    : `w-full min-h-[44px] ps-10 pe-10 py-2.5 text-sm bg-white text-[#0A0A0A] placeholder:text-slate-400 border rounded-xl focus:outline-none focus:ring-2 ${
+    : `w-full min-h-[44px] ps-10 pe-10 py-2.5 text-sm bg-white text-[#0A0A0A] placeholder:text-slate-400 border rounded-xl focus:outline-none focus:ring-2 transition-colors ${
         error
-          ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-500/25'
+          ? 'border-rose-400 focus:border-rose-400 focus:ring-rose-500/20'
           : 'border-slate-200 focus:border-[#B9932C] focus:ring-[#D9B44A]/30'
       }`;
 
@@ -131,8 +131,8 @@ export function HotelSearchField({
         <div
           className={`px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider border-b ${
             isHero
-              ? 'text-[#D9B44A] bg-[#1C1C1C] border-white/10'
-              : 'text-[#B9932C] bg-[#FAF6EE] border-[#D9B44A]/20'
+              ? 'text-[#D9B44A] bg-[#1C1C1C]/80 border-white/10'
+              : 'text-[#B9932C] bg-[#FAF6EE]/90 border-slate-100'
           }`}
         >
           {title}
@@ -157,8 +157,8 @@ export function HotelSearchField({
                     ? 'bg-[#D9B44A]/15 text-[#D9B44A]'
                     : 'text-slate-200 hover:bg-white/10'
                   : isActive
-                    ? 'bg-[#D9B44A]/15 text-[#9A781F]'
-                    : 'text-slate-700 hover:bg-[#FAF6EE]'
+                    ? 'bg-[#FAF6EE] text-[#0A0A0A]'
+                    : 'text-slate-700 hover:bg-[#FAF6EE]/70'
               }`}
             >
               <Icon
@@ -167,7 +167,7 @@ export function HotelSearchField({
               />
               <div className="min-w-0 flex-1">
                 <div
-                  className={`font-bold text-sm whitespace-normal break-words leading-snug ${
+                  className={`font-semibold text-sm whitespace-normal break-words leading-snug ${
                     isHero
                       ? isActive
                         ? 'text-[#D9B44A]'
@@ -255,10 +255,10 @@ export function HotelSearchField({
           <div
             role="listbox"
             data-testid={`${testId}-listbox`}
-            className={`absolute start-0 top-full mt-1.5 z-50 w-full sm:min-w-[290px] rounded-xl py-1 max-h-72 overflow-y-auto border ${
+            className={`absolute start-0 top-full mt-1.5 z-50 w-full sm:min-w-[290px] rounded-2xl py-1 max-h-72 overflow-y-auto ${
               isHero
-                ? 'bg-[#141414] border-[#D9B44A]/35 shadow-[0_16px_40px_rgba(0,0,0,0.65)]'
-                : 'bg-white border-[#D9B44A]/40 shadow-[0_10px_28px_rgba(10,10,10,0.14)]'
+                ? 'border backdrop-blur-[12px] bg-[#141414]/90 border-[#D9B44A]/35 shadow-[0_16px_40px_rgba(0,0,0,0.65)]'
+                : 'bn-dropdown-opaque-glass'
             }`}
           >
             {flatSuggestions.length > 0 ? (
@@ -269,7 +269,7 @@ export function HotelSearchField({
             ) : (
               <div
                 className={`px-3.5 py-2.5 text-xs whitespace-normal break-words leading-relaxed ${
-                  isHero ? 'text-slate-400' : 'text-slate-600'
+                  isHero ? 'text-slate-400' : 'text-slate-500'
                 }`}
               >
                 Not in our list? Keep typing your hotel or riad name

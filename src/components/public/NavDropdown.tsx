@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 
 export interface NavDropdownOption<T extends string> {
@@ -38,9 +38,39 @@ export function NavDropdown<T extends string>({
     Math.max(0, options.findIndex((o) => o.value === value))
   );
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const listboxId = useId();
 
   const selectedOption = options.find((o) => o.value === value) || options[0];
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+
+    const updatePosition = () => {
+      panel.style.setProperty('--bn-dropdown-shift', '0px');
+      const rect = panel.getBoundingClientRect();
+      const margin = 12;
+      const vw = window.innerWidth;
+      let shift = 0;
+
+      if (rect.left < margin) {
+        shift = margin - rect.left;
+      } else if (rect.right > vw - margin) {
+        shift = vw - margin - rect.right;
+      }
+
+      if (shift !== 0) {
+        panel.style.setProperty('--bn-dropdown-shift', `${Math.round(shift)}px`);
+      }
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [open, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -122,14 +152,14 @@ export function NavDropdown<T extends string>({
           });
         }}
         onKeyDown={handleTriggerKeyDown}
-        className={`h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl bg-[#141414] hover:bg-[#1C1C1C] border text-[11px] sm:text-xs font-semibold text-white inline-flex items-center gap-1 sm:gap-1.5 focus:outline-none cursor-pointer transition-all duration-200 ${
+        className={`h-8 sm:h-9 px-2 sm:px-3 rounded-full bg-white/[0.07] hover:bg-white/[0.13] backdrop-blur-[12px] border text-[11px] sm:text-xs font-semibold text-white inline-flex items-center gap-1 sm:gap-1.5 focus:outline-none cursor-pointer transition-colors ${
           open
-            ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]/40'
-            : 'border-[#D4AF37]/30 hover:border-[#D4AF37]/65 focus:ring-2 focus:ring-[#D4AF37]/40 focus:border-[#D4AF37]'
+            ? 'border-[#D9B44A]/80 ring-2 ring-[#D9B44A]/30 bg-white/[0.14]'
+            : 'border-white/15 hover:border-white/30 focus:ring-2 focus:ring-white/25 focus:border-white/40'
         }`}
       >
         <span
-          className={`text-[#D4AF37] shrink-0 items-center justify-center ${
+          className={`text-[#D9B44A] shrink-0 items-center justify-center ${
             hideTriggerIconOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'
           }`}
           aria-hidden="true"
@@ -138,7 +168,7 @@ export function NavDropdown<T extends string>({
         </span>
         <span className="font-bold tracking-wide text-white">{selectedOption.code}</span>
         <ChevronDown
-          className={`w-3 h-3 text-[#D4AF37]/85 shrink-0 transition-transform duration-150 ${
+          className={`w-3 h-3 text-zinc-300 shrink-0 transition-transform duration-150 ${
             open ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -147,11 +177,12 @@ export function NavDropdown<T extends string>({
 
       {open && (
         <div
+          ref={panelRef}
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
           data-testid={`${testId || id}-listbox`}
-          className={`absolute end-0 top-full mt-1.5 z-50 ${panelMinWidthClass} max-w-[calc(100vw-1.5rem)] rounded-xl bg-[#141414] border border-[#D4AF37]/35 shadow-[0_12px_32px_rgba(0,0,0,0.65)] py-1.5 overflow-hidden`}
+          className={`bn-nav-dropdown-panel absolute end-0 top-full mt-2 z-50 ${panelMinWidthClass} max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#18181B]/95 backdrop-blur-[16px] border border-white/15 shadow-[0_16px_38px_rgba(0,0,0,0.55)] py-1.5 overflow-hidden`}
         >
           {options.map((opt, index) => {
             const isSelected = opt.value === value;
@@ -192,7 +223,7 @@ export function NavDropdown<T extends string>({
                   </span>
                   {opt.secondary && (
                     <span
-                      className={`text-[11px] font-semibold shrink-0 ${
+                      className={`text-[11px] font-medium shrink-0 ${
                         isSelected ? 'text-[#D4AF37]/85' : 'text-slate-400'
                       }`}
                     >

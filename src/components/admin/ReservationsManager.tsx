@@ -4,6 +4,7 @@ import type { Reservation, ReservationStatus, Vehicle } from '../../types/rental
 import { apiFetch } from '../../lib/api';
 import { formatMAD } from '../../lib/rentalLogic';
 import { SafeImage } from '../common/SafeImage';
+import { adminControlCls } from './adminFormStyles';
 
 interface ReservationsManagerProps {
   onOpenReservation: (id: number) => void;
@@ -15,18 +16,43 @@ const STATUS_PILL: Record<
   ReservationStatus,
   { label: string; dot: string; bg: string; text: string }
 > = {
-  pending: { label: 'En attente', dot: 'bg-amber-500', bg: 'bg-amber-50', text: 'text-amber-700' },
-  confirmed: { label: 'Confirmée', dot: 'bg-emerald-500', bg: 'bg-emerald-50', text: 'text-[#046C4E]' },
-  ongoing: { label: 'Location en cours', dot: 'bg-teal-500', bg: 'bg-teal-50', text: 'text-teal-700' },
-  completed: { label: 'Terminée', dot: 'bg-slate-500', bg: 'bg-slate-100', text: 'text-slate-700' },
-  cancelled: { label: 'Annulée', dot: 'bg-rose-500', bg: 'bg-rose-50', text: 'text-rose-700' },
+  pending: {
+    label: 'En attente',
+    dot: 'bg-amber-500',
+    bg: 'bg-amber-50 border border-amber-200',
+    text: 'text-amber-700',
+  },
+  confirmed: {
+    label: 'Confirmée',
+    dot: 'bg-emerald-500',
+    bg: 'bg-emerald-50 border border-emerald-200',
+    text: 'text-emerald-700',
+  },
+  ongoing: {
+    label: 'Location en cours',
+    dot: 'bg-teal-500',
+    bg: 'bg-teal-50 border border-teal-200',
+    text: 'text-teal-700',
+  },
+  completed: {
+    label: 'Terminée',
+    dot: 'bg-slate-400',
+    bg: 'bg-slate-100 border border-slate-200',
+    text: 'text-slate-600',
+  },
+  cancelled: {
+    label: 'Annulée',
+    dot: 'bg-rose-500',
+    bg: 'bg-rose-50 border border-rose-200',
+    text: 'text-rose-700',
+  },
 };
 
 const PAY_PILL: Record<string, { label: string; cls: string }> = {
-  paid: { label: 'Payé', cls: 'bg-emerald-50 text-[#046C4E]' },
-  partial: { label: 'Acompte versé', cls: 'bg-amber-50 text-amber-700' },
-  unpaid: { label: 'Non payé', cls: 'bg-slate-100 text-slate-600' },
-  refunded: { label: 'Remboursé', cls: 'bg-rose-50 text-rose-700' },
+  paid: { label: 'Payé', cls: 'bg-emerald-50 border border-emerald-200 text-emerald-700' },
+  partial: { label: 'Acompte versé', cls: 'bg-amber-50 border border-amber-200 text-amber-700' },
+  unpaid: { label: 'Non payé', cls: 'bg-slate-100 border border-slate-200 text-slate-600' },
+  refunded: { label: 'Remboursé', cls: 'bg-rose-50 border border-rose-200 text-rose-700' },
 };
 
 export function ReservationsManager({
@@ -103,48 +129,47 @@ export function ReservationsManager({
         <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] tracking-tight">
           Gestion des réservations
         </h1>
-        <p className="text-sm text-slate-500 mt-0.5">
+        <p className="text-sm text-slate-700 mt-0.5">
           Recherchez, confirmez, démarrez ou terminez vos locations en temps réel.
         </p>
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
           {error}
         </div>
       )}
 
-      {/* Single-row rounded-2xl filter bar */}
       <form
         onSubmit={handleSearchSubmit}
-        className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-4 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-3 lg:items-center"
+        className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-4 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-3 lg:items-center"
       >
-        <div className="lg:col-span-4 flex gap-2 lg:block">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="lg:col-span-4 flex gap-2 lg:block min-w-0">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Rechercher référence, nom, e-mail..."
-              className="w-full min-h-[42px] pl-10 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#046C4E] focus:ring-2 focus:ring-[#046C4E]/20"
+              className={adminControlCls(false, 'pl-10')}
             />
           </div>
           <button
             type="button"
             onClick={() => setShowMoreFilters((v) => !v)}
-            className="lg:hidden min-h-[42px] px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="lg:hidden min-h-[42px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0A0A0A] transition-colors text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4" />
             <span>Filtres</span>
           </button>
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 min-w-0">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+            className={adminControlCls(false)}
           >
             <option value="all">Tous les statuts</option>
             <option value="pending">En attente</option>
@@ -155,11 +180,11 @@ export function ReservationsManager({
           </select>
         </div>
 
-        <div className={`${showMoreFilters ? 'block' : 'hidden'} lg:block lg:col-span-2`}>
+        <div className={`${showMoreFilters ? 'block' : 'hidden'} lg:block lg:col-span-2 min-w-0`}>
           <select
             value={vehicleFilter}
             onChange={(e) => setVehicleFilter(e.target.value)}
-            className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+            className={adminControlCls(false)}
           >
             <option value="0">Toutes les voitures</option>
             {vehicles.map((v) => (
@@ -173,28 +198,27 @@ export function ReservationsManager({
         <div
           className={`${showMoreFilters ? 'grid grid-cols-2 gap-2.5' : 'hidden'} lg:contents`}
         >
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-2 min-w-0">
             <input
               type="date"
               aria-label="Du"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              className={adminControlCls(false)}
             />
           </div>
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-2 min-w-0">
             <input
               type="date"
               aria-label="Au"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              className={adminControlCls(false)}
             />
           </div>
         </div>
       </form>
 
-      {/* Mobile Tap-Cards (< md) */}
       <div className="md:hidden space-y-3">
         {loading ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
@@ -211,10 +235,10 @@ export function ReservationsManager({
             return (
               <div
                 key={res.id}
-                className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+                className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold text-[#0A0A0A]">
+                  <span className="font-mono text-xs font-bold text-[#046C4E]">
                     {res.reference}
                   </span>
                   <span
@@ -246,7 +270,7 @@ export function ReservationsManager({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-xl px-3 py-2">
+                <div className="flex items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
                   <div className="font-mono text-slate-600 tabular-nums">
                     <div>
                       {res.pickup_date} ({res.pickup_time || '10:00'}) → {res.return_date} ({res.return_time || '10:00'})
@@ -254,7 +278,7 @@ export function ReservationsManager({
                     <div className="text-[11px] text-slate-400">{res.days_count} jour(s)</div>
                   </div>
                   <div className="text-right shrink-0 space-y-1">
-                    <div className="font-bold text-[#0A0A0A] tabular-nums">
+                    <div className="font-bold text-[#046C4E] tabular-nums">
                       {formatMAD(res.total_price)}
                     </div>
                     <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${pay.cls}`}>
@@ -269,7 +293,7 @@ export function ReservationsManager({
                       type="button"
                       disabled={busyId === res.id}
                       onClick={() => quickStatus(res.id, 'confirmed')}
-                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-[#046C4E] hover:bg-[#03543D] text-white transition-colors text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Check className="w-4 h-4" />
                       Confirmer
@@ -280,7 +304,7 @@ export function ReservationsManager({
                       type="button"
                       disabled={busyId === res.id}
                       onClick={() => quickStatus(res.id, 'ongoing')}
-                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Play className="w-4 h-4" />
                       Démarrer
@@ -291,7 +315,7 @@ export function ReservationsManager({
                       type="button"
                       disabled={busyId === res.id}
                       onClick={() => quickStatus(res.id, 'completed')}
-                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[#0A0A0A] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Flag className="w-4 h-4" />
                       Terminer
@@ -300,7 +324,7 @@ export function ReservationsManager({
                   <button
                     type="button"
                     onClick={() => onOpenReservation(res.id)}
-                    className="flex-1 min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 text-[#0A0A0A] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#0A0A0A] transition-colors text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Eye className="w-4 h-4" />
                     Détails
@@ -312,12 +336,11 @@ export function ReservationsManager({
         )}
       </div>
 
-      {/* Desktop Table matching screenshot */}
-      <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-100 text-xs font-semibold text-slate-500">
+              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
                 <th className="py-3.5 px-5">Référence</th>
                 <th className="py-3.5 px-4">Client</th>
                 <th className="py-3.5 px-4">Voiture</th>
@@ -329,7 +352,7 @@ export function ReservationsManager({
                 <th className="py-3.5 px-5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-slate-200 text-xs">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-10 text-center text-slate-500">
@@ -347,13 +370,13 @@ export function ReservationsManager({
                   const st = STATUS_PILL[res.status] || STATUS_PILL.pending;
                   const pay = PAY_PILL[res.payment_status] || PAY_PILL.unpaid;
                   return (
-                    <tr key={res.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-5 font-mono font-bold text-[#0A0A0A] whitespace-nowrap">
+                    <tr key={res.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="py-3 px-5 font-mono font-bold text-[#046C4E] whitespace-nowrap">
                         {res.reference}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="font-semibold text-[#0A0A0A]">{res.customer_name}</div>
-                        <div className="text-[11px] text-slate-400">{res.customer_phone}</div>
+                        <div className="text-[11px] text-slate-500">{res.customer_phone}</div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-2.5">
@@ -363,9 +386,9 @@ export function ReservationsManager({
                             className="w-11 h-7 rounded-md object-cover border border-slate-200 shrink-0"
                           />
                           <div>
-                            <div className="font-medium text-slate-800">{res.vehicle_name}</div>
+                            <div className="font-medium text-slate-700">{res.vehicle_name}</div>
                             {res.transmission && (
-                              <div className="text-[10px] font-semibold text-slate-500">
+                              <div className="text-[10px] font-semibold text-slate-400">
                                 {res.transmission}
                               </div>
                             )}
@@ -411,7 +434,7 @@ export function ReservationsManager({
                               onClick={() => quickStatus(res.id, 'confirmed')}
                               aria-label={`Confirmer ${res.reference}`}
                               title="Confirmer"
-                              className="p-1.5 rounded-lg bg-[#046C4E] text-white hover:bg-[#03543D] cursor-pointer"
+                              className="p-1.5 rounded-lg bg-[#046C4E] text-white hover:bg-[#03543D] cursor-pointer transition-colors"
                             >
                               <Check className="w-3.5 h-3.5" />
                             </button>
@@ -420,7 +443,7 @@ export function ReservationsManager({
                             type="button"
                             onClick={() => onOpenReservation(res.id)}
                             aria-label={`Ouvrir ${res.reference}`}
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-[#0A0A0A] cursor-pointer"
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-[#046C4E] hover:text-[#046C4E] cursor-pointer transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>

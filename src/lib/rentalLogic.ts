@@ -128,14 +128,14 @@ export function calculateRentalDays(
  * Tiered duration discount applied to base rental rate:
  * - 30+ days: 20% off
  * - 14–29 days: 15% off
- * - 7–13 days: 10% off
- * - <7 days: 0%
+ * - 11–13 days: 10% off
+ * - <11 days: 0%
  */
 export function getDurationDiscountPercent(days: number): number {
   const safeDays = Math.max(0, Math.floor(Number(days) || 0));
   if (safeDays >= 30) return 20;
   if (safeDays >= 14) return 15;
-  if (safeDays >= 7) return 10;
+  if (safeDays >= 11) return 10;
   return 0;
 }
 

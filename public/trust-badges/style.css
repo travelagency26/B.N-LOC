@@ -1,0 +1,160 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1.25rem;
+  background-color: #0b0908;
+  /*
+   * Clear slot for an optional photo background:
+   * Add url("your-background-photo.jpg") as the last background-image layer
+   * so the dark radial scrim and warm bottom glow sit naturally above it.
+   */
+  background-image:
+    radial-gradient(
+      ellipse 72% 48% at 50% 100%,
+      rgba(148, 92, 34, 0.42) 0%,
+      rgba(64, 38, 16, 0.2) 46%,
+      transparent 75%
+    ),
+    radial-gradient(circle at 50% 42%, #171411 0%, #090807 100%);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #ffffff;
+  font-family: "Outfit", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.page {
+  width: 100%;
+  max-width: 1040px;
+}
+
+.trust-badges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem 1.25rem;
+}
+
+.trust-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: 999px;
+  background: rgba(18, 16, 14, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-family: "Outfit", system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-size: clamp(0.85rem, 2.6vw, 1rem);
+  line-height: 1.3;
+}
+
+.trust-badge__icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+/*
+ * Extend the SVG box 12px outside the badge's 1px border (13px outside its
+ * padding box) so the 8px stroke + 8px blur glow is never clipped at the edge.
+ */
+.badge-trace {
+  position: absolute;
+  inset: -13px;
+  width: calc(100% + 26px);
+  height: calc(100% + 26px);
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+}
+
+.badge-trace rect {
+  fill: transparent;
+  stroke-dasharray: 20 30;
+  stroke-dashoffset: 0;
+}
+
+.badge-trace__glow {
+  stroke: #e0a526;
+  stroke-width: 8px;
+  filter: blur(8px);
+}
+
+.badge-trace__line {
+  stroke: #f5d27a;
+  stroke-width: 2px;
+}
+
+@keyframes badge-trace-fade {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Desktop / hover-capable devices: trace on :hover */
+@media (hover: hover) {
+  .trust-badge:hover .badge-trace {
+    animation: badge-trace-fade 1200ms ease-in forwards;
+  }
+
+  .trust-badge:hover .badge-trace rect {
+    stroke-dashoffset: -80px;
+    transition: stroke-dashoffset 1200ms ease-in;
+  }
+}
+
+/* Mobile / no-hover trigger driven by IntersectionObserver (.is-live) */
+.trust-badge.is-live .badge-trace {
+  animation: badge-trace-fade 1200ms ease-in forwards;
+}
+
+.trust-badge.is-live .badge-trace rect {
+  stroke-dashoffset: -80px;
+  transition: stroke-dashoffset 1200ms ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-trace {
+    animation: none;
+    opacity: 0;
+  }
+
+  .badge-trace rect {
+    transition: none;
+  }
+}

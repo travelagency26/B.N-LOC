@@ -15,14 +15,39 @@ export function translateCategory(category: string, lang: Language): string {
   return map[category]?.[lang] || category;
 }
 
-export function getCategoryBadgeStyle(_category: string): {
+export function getCategoryBadgeStyle(category: string): {
   pill: string;
   overlay: string;
 } {
-  return {
-    pill: 'bg-slate-100 border-slate-200 text-slate-700',
-    overlay: 'bg-[#0A0A0A]/80 border-white/15 text-white',
-  };
+  switch (category) {
+    case 'Économique':
+    case 'Economique':
+      return {
+        pill: 'bg-emerald-50/90 border-emerald-200 text-emerald-800',
+        overlay: 'bn-badge-opaque-glass bn-badge-opaque-glass--emerald',
+      };
+    case 'Compacte':
+      return {
+        pill: 'bg-sky-50/90 border-sky-200 text-sky-800',
+        overlay: 'bn-badge-opaque-glass bn-badge-opaque-glass--sky',
+      };
+    case 'SUV':
+      return {
+        pill: 'bg-amber-50/90 border-amber-200 text-amber-800',
+        overlay: 'bn-badge-opaque-glass bn-badge-opaque-glass--amber',
+      };
+    case 'Premium':
+    case 'Luxe':
+      return {
+        pill: 'bg-purple-50/90 border-purple-200 text-purple-800',
+        overlay: 'bn-badge-opaque-glass bn-badge-opaque-glass--purple',
+      };
+    default:
+      return {
+        pill: 'bg-slate-50/90 border-slate-200 text-slate-700',
+        overlay: 'bn-badge-opaque-glass',
+      };
+  }
 }
 
 export function translateTransmission(transmission: string, lang: Language): string {
@@ -51,6 +76,51 @@ export function translateFuel(fuel: string, lang: Language): string {
     'Électrique': { en: 'Electric', ar: 'كهربائي' },
   };
   return map[fuel]?.[lang] || fuel;
+}
+
+export function isTransmissionMappedFuelModel(vehicle: {
+  name?: string;
+  brand?: string;
+  model?: string;
+  slug?: string;
+}): boolean {
+  const raw = `${vehicle.name || ''} ${vehicle.brand || ''} ${vehicle.model || ''} ${vehicle.slug || ''}`
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return (
+    /\bclio\s*5\b/.test(raw) ||
+    /\bkardian\b/.test(raw) ||
+    /\bduster\b/.test(raw) ||
+    /\bsandero\b/.test(raw)
+  );
+}
+
+export function resolveVehicleFuelType(
+  vehicle: {
+    name?: string;
+    brand?: string;
+    model?: string;
+    slug?: string;
+    fuel_type?: string;
+    transmission?: string;
+  },
+  transmission?: string
+): 'Diesel' | 'Essence' | 'Hybride' | 'Électrique' {
+  const activeTrans = transmission || vehicle.transmission || 'Manuelle';
+  if (isTransmissionMappedFuelModel(vehicle)) {
+    return activeTrans === 'Automatique' ? 'Essence' : 'Diesel';
+  }
+  const rawFuel = String(vehicle.fuel_type || 'Diesel').trim();
+  if (
+    rawFuel === 'Essence' ||
+    rawFuel === 'Diesel' ||
+    rawFuel === 'Hybride' ||
+    rawFuel === 'Électrique'
+  ) {
+    return rawFuel;
+  }
+  return activeTrans === 'Automatique' ? 'Essence' : 'Diesel';
 }
 
 const LOCATION_EXACT_MAP: Record<string, { fr: string; en: string; ar: string }> = {
@@ -444,6 +514,8 @@ export interface PublicCopy {
   nav: {
     home: string;
     fleet: string;
+    about: string;
+    services: string;
     how: string;
     contact: string;
     bookCar: string;
@@ -456,7 +528,10 @@ export interface PublicCopy {
   };
   hero: {
     eyebrow: string;
+    badge: string;
     titlePrefix: string;
+    line1: string;
+    line2: string;
     subtitle: string;
     pickupDate: string;
     returnDate: string;
@@ -590,8 +665,17 @@ export interface PublicCopy {
     pickupTime: string;
     returnDate: string;
     returnTime: string;
+    choosePickupTime: string;
+    chooseReturnTime: string;
+    otherTime: string;
     pickupPlace: string;
     returnPlace: string;
+    journeyHeading: string;
+    pickupCardTitle: string;
+    returnCardTitle: string;
+    rentalDaySingular: string;
+    rentalDayPlural: string;
+    freeDeliveryLabel: string;
     pickupPlaceholder: string;
     returnPlaceholder: string;
     errPickupLocation: string;
@@ -614,6 +698,7 @@ export interface PublicCopy {
     maintenanceConflict: string;
     reservationConflict: string;
     clientInfo: string;
+    clientInfoSubtitle: string;
     fullName: string;
     fullNamePlaceholder: string;
     phone: string;
@@ -662,11 +747,16 @@ export interface PublicCopy {
     printDirectly: string;
     close: string;
     errDates: string;
+    errPickupDate: string;
+    errReturnDate: string;
+    selectDatesPrompt: string;
     errDateTime: string;
     hoursLabel: string;
     minutesLabel: string;
     confirmTimeLabel: string;
     errNamePhone: string;
+    errFullName: string;
+    errPhone: string;
     errHotel: string;
     errReturnHotel: string;
     errGeneric: string;
@@ -674,6 +764,7 @@ export interface PublicCopy {
   calendar: {
     title: string;
     subtitle: string;
+    selectDate: string;
     selectPickupPrompt: string;
     selectReturnPrompt: string;
     selectedRangeLabel: string;
@@ -701,6 +792,7 @@ export interface PublicCopy {
     transmission: string;
     departure: string;
     returnLabel: string;
+    duration: string;
     location: string;
     rental: string;
     discount: string;
@@ -718,6 +810,8 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     nav: {
       home: 'Accueil',
       fleet: 'Notre Flotte',
+      about: 'À propos',
+      services: 'Services',
       how: 'Comment ça marche',
       contact: 'Contact',
       bookCar: 'Réserver une Voiture',
@@ -730,8 +824,11 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     },
     hero: {
       eyebrow: 'ÉCONOMISEZ 20% EN RÉSERVANT EN LIGNE',
-      titlePrefix: 'Louez une Voiture au Maroc avec',
-      subtitle: 'Découvrez le Maroc avec confort, liberté et des services de location fiables.',
+      badge: '★ ÉCONOMISEZ 20 % EN RÉSERVANT EN LIGNE',
+      titlePrefix: 'Location de Voiture à Marrakech et au Maroc avec',
+      line1: 'Location de voiture à Marrakech',
+      line2: 'et au Maroc avec BN.LOC',
+      subtitle: 'Voyagez en toute liberté, profitez du confort et découvrez le Maroc.',
       pickupDate: 'Date de départ',
       returnDate: 'Date de retour',
       pickupLocation: 'Lieu de départ',
@@ -744,7 +841,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       returnHotelLabel: 'Hôtel / Riad (retour)',
       hotelNamePlaceholder: 'Ex: La Mamounia, Marrakech',
       checkAvailability: 'Vérifier la disponibilité',
-      trustItems: ['Livraison gratuite à Marrakech', 'Prix transparents', 'Assistance WhatsApp'],
+      trustItems: ['Livraison gratuite à Marrakech', 'Prix transparents', '24/7 Assistance WhatsApp'],
     },
     home: {
       fleetTitle: 'Notre Flotte',
@@ -828,9 +925,9 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
           a: 'Après votre demande en ligne, vous recevez immédiatement une référence unique (BNL-...). Vous pouvez confirmer ou ajuster vos horaires à tout moment via WhatsApp.',
         },
       ],
-      ctaTitlePrefix: 'Louez une Voiture au Maroc avec',
+      ctaTitlePrefix: 'Atterrissez, Sortez et Conduisez avec',
       ctaSubtitle:
-        'Livraison rapide à l’aéroport ou à votre hôtel. Réservation sans tracas et assistance 7j/7.',
+        'Nous vous livrons la voiture à l’aéroport ou à votre hôtel. Réservation simple et assistance toute la semaine.',
       ctaBook: 'Réserver',
       ctaFleet: 'Notre Flotte',
     },
@@ -993,8 +1090,17 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       pickupTime: 'Heure de prise en charge',
       returnDate: 'Date de retour',
       returnTime: 'Heure de retour',
+      choosePickupTime: 'Choisir l’heure de prise en charge',
+      chooseReturnTime: 'Choisir l’heure de retour',
+      otherTime: 'Autre heure',
       pickupPlace: 'Lieu de prise en charge',
       returnPlace: 'Lieu de retour',
+      journeyHeading: 'Prise en charge & Retour',
+      pickupCardTitle: 'PRISE EN CHARGE',
+      returnCardTitle: 'RETOUR',
+      rentalDaySingular: 'jour de location',
+      rentalDayPlural: 'jours de location',
+      freeDeliveryLabel: 'Livraison GRATUITE',
       pickupPlaceholder: 'Sélectionnez le lieu de départ',
       returnPlaceholder: 'Sélectionnez le lieu de retour',
       errPickupLocation: 'Veuillez sélectionner un lieu de prise en charge.',
@@ -1020,16 +1126,18 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
         'Ce véhicule est en maintenance sur la période choisie. Sélectionnez un autre modèle ou d’autres dates.',
       reservationConflict:
         'Ce véhicule est déjà réservé sur tout ou partie de ces dates. Choisissez d’autres dates ou changez de véhicule.',
-      clientInfo: 'INFORMATIONS CLIENT',
+      clientInfo: 'Informations client',
+      clientInfoSubtitle:
+        'Veuillez saisir vos coordonnées afin que nous puissions confirmer votre réservation.',
       fullName: 'Nom complet',
       fullNamePlaceholder: 'Ex: Karim Benali',
       phone: 'Numéro de téléphone',
       email: 'Adresse e-mail',
-      optional: '(facultatif)',
+      optional: 'Facultatif',
       flightNumber: 'Numéro de vol',
       message: 'Message',
       messagePlaceholder: 'Retard de vol, demande particulière...',
-      requiredNote: 'obligatoire',
+      requiredNote: 'Les champs marqués d’un * sont obligatoires pour confirmer votre réservation.',
       insuranceHeading: "COUVERTURE D'ASSURANCE",
       insuranceSubtitle:
         'Voyagez en toute confiance. Choisissez le niveau de protection adapté à votre trajet.',
@@ -1072,11 +1180,16 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       printDirectly: 'Imprimer directement',
       close: 'Fermer',
       errDates: 'La date de retour doit être postérieure à la date de départ.',
+      errPickupDate: 'Veuillez choisir la date de prise en charge.',
+      errReturnDate: 'Veuillez choisir la date de retour.',
+      selectDatesPrompt: 'Choisir les dates',
       errDateTime: 'La date et l’heure de retour doivent être postérieures à la prise en charge.',
       hoursLabel: 'Heures',
       minutesLabel: 'Minutes',
       confirmTimeLabel: 'Valider',
       errNamePhone: 'Veuillez renseigner votre nom complet et votre numéro de téléphone.',
+      errFullName: 'Veuillez renseigner votre nom complet.',
+      errPhone: 'Veuillez renseigner votre numéro de téléphone.',
       errHotel: 'Veuillez indiquer le nom ou l’adresse de votre hôtel / riad.',
       errReturnHotel: 'Veuillez indiquer le nom ou l’adresse de votre hôtel / riad de retour.',
       errGeneric: 'Erreur lors de la réservation.',
@@ -1084,6 +1197,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     calendar: {
       title: 'Calendrier de disponibilité',
       subtitle: 'Disponibilités en temps réel',
+      selectDate: 'Choisir une date',
       selectPickupPrompt: 'Choisissez votre date de départ',
       selectReturnPrompt: 'Choisissez votre date de retour',
       selectedRangeLabel: 'Période sélectionnée',
@@ -1112,6 +1226,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       transmission: 'Transmission :',
       departure: 'Départ :',
       returnLabel: 'Retour :',
+      duration: 'Durée :',
       location: 'Lieu :',
       rental: 'Location',
       discount: 'Remise',
@@ -1128,6 +1243,8 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     nav: {
       home: 'Home',
       fleet: 'Our Fleet',
+      about: 'About Us',
+      services: 'Services',
       how: 'How It Works',
       contact: 'Contact',
       bookCar: 'Book a Car',
@@ -1140,8 +1257,11 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     },
     hero: {
       eyebrow: 'SAVE 20% WHEN YOU BOOK ONLINE',
-      titlePrefix: 'Rent a Car in Morocco with',
-      subtitle: 'Discover Morocco with comfort, freedom, and reliable car rental services.',
+      badge: '★ SAVE 20% WHEN YOU BOOK ONLINE',
+      titlePrefix: 'Car Rental in Marrakech and Morocco with',
+      line1: 'Car Rental in Marrakech and',
+      line2: 'Morocco with BN.LOC',
+      subtitle: 'Travel with freedom, enjoy comfort and discover Morocco.',
       pickupDate: 'Pickup Date',
       returnDate: 'Return Date',
       pickupLocation: 'Pickup Location',
@@ -1178,7 +1298,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
         },
         {
           title: 'Flexible Durations',
-          desc: 'Short-term or long-term rentals for business, holidays, or weekend getaways. Discounts on insurance packs for rentals up to 10 days.',
+          desc: 'Short-term or long-term rentals for business, holidays, or weekend getaways. Discounts on insurance packs for rentals over 10 days.',
         },
         {
           title: 'Customer Support',
@@ -1238,9 +1358,9 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
           a: 'After booking online, you immediately receive a unique reference (BNL-...). You can confirm or adjust your schedule anytime via WhatsApp.',
         },
       ],
-      ctaTitlePrefix: 'Rent a Car in Morocco with',
+      ctaTitlePrefix: 'Land, Step Out, and Drive with',
       ctaSubtitle:
-        'Fast delivery to the airport or your hotel. Hassle-free booking and 7-day support.',
+        'We bring the car to the airport or your hotel. Easy booking, and we help you all week.',
       ctaBook: 'Book Now',
       ctaFleet: 'Our Fleet',
     },
@@ -1361,7 +1481,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       services: [
         '24/7 Airport Delivery',
         'Hotel & Riad Delivery',
-        'Short & Long-Term Rental',
+        'Short & Long Term Rental',
         'Standard (CDW) & Premium Insurance',
       ],
       contactHeading: 'CONTACT',
@@ -1401,8 +1521,17 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       pickupTime: 'Pickup time',
       returnDate: 'Return date',
       returnTime: 'Return time',
+      choosePickupTime: 'Choose pickup time',
+      chooseReturnTime: 'Choose return time',
+      otherTime: 'Other time',
       pickupPlace: 'Pickup location',
       returnPlace: 'Return location',
+      journeyHeading: 'Pick-up & Return',
+      pickupCardTitle: 'PICK-UP',
+      returnCardTitle: 'RETURN',
+      rentalDaySingular: 'rental day',
+      rentalDayPlural: 'rental days',
+      freeDeliveryLabel: 'FREE delivery',
       pickupPlaceholder: 'Select pickup location',
       returnPlaceholder: 'Select return location',
       errPickupLocation: 'Please select a pickup location.',
@@ -1428,16 +1557,17 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
         'This vehicle is scheduled for maintenance on the selected dates. Please choose another car or dates.',
       reservationConflict:
         'This vehicle is already reserved for part or all of these dates. Please pick different dates or another vehicle.',
-      clientInfo: 'CUSTOMER INFORMATION',
+      clientInfo: 'Customer Information',
+      clientInfoSubtitle: 'Please enter your details so we can confirm your reservation.',
       fullName: 'Full name',
       fullNamePlaceholder: 'E.g. Karim Benali',
       phone: 'Phone number',
       email: 'Email address',
-      optional: '(optional)',
+      optional: 'Optional',
       flightNumber: 'Flight number',
       message: 'Message',
       messagePlaceholder: 'Flight delay, special request...',
-      requiredNote: 'required',
+      requiredNote: 'Fields marked with * are required to confirm your reservation.',
       insuranceHeading: 'INSURANCE COVERAGE',
       insuranceSubtitle:
         'Travel with confidence. Select the level of protection tailored to your journey.',
@@ -1480,11 +1610,16 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       printDirectly: 'Print directly',
       close: 'Close',
       errDates: 'Return date must be after pickup date.',
+      errPickupDate: 'Please select a pick-up date.',
+      errReturnDate: 'Please select a return date.',
+      selectDatesPrompt: 'Select dates',
       errDateTime: 'Return date and time must be after pickup date and time.',
       hoursLabel: 'Hours',
       minutesLabel: 'Minutes',
       confirmTimeLabel: 'Done',
       errNamePhone: 'Please enter your full name and phone number.',
+      errFullName: 'Please enter your full name.',
+      errPhone: 'Please enter your phone number.',
       errHotel: 'Please enter your hotel or riad name / address.',
       errReturnHotel: 'Please enter your return hotel or riad name / address.',
       errGeneric: 'An error occurred while submitting your reservation.',
@@ -1492,6 +1627,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     calendar: {
       title: 'Availability Calendar',
       subtitle: 'Live vehicle availability',
+      selectDate: 'Select date',
       selectPickupPrompt: 'Select your pickup date',
       selectReturnPrompt: 'Select your return date',
       selectedRangeLabel: 'Selected dates',
@@ -1520,6 +1656,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       transmission: 'Transmission:',
       departure: 'Pickup:',
       returnLabel: 'Return:',
+      duration: 'Duration:',
       location: 'Location:',
       rental: 'Rental',
       discount: 'Discount',
@@ -1536,6 +1673,8 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     nav: {
       home: 'الرئيسية',
       fleet: 'أسطولنا',
+      about: 'معلومات عنا',
+      services: 'خدماتنا',
       how: 'كيف تعمل الخدمة',
       contact: 'اتصل بنا',
       bookCar: 'احجز سيارة',
@@ -1548,8 +1687,11 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     },
     hero: {
       eyebrow: 'وفر 20% عند الحجز عبر الإنترنت',
-      titlePrefix: 'استأجر سيارة في المغرب مع',
-      subtitle: 'اكتشف المغرب براحة وحرية مع خدمات كراء سيارات موثوقة واحترافية.',
+      badge: '★ وفر 20% عند الحجز عبر الإنترنت',
+      titlePrefix: 'كراء السيارات في مراكش والمغرب مع',
+      line1: 'تأجير السيارات في مراكش',
+      line2: 'والمغرب مع BN.LOC',
+      subtitle: 'سافر بكل حرية، واستمتع بالراحة واكتشف المغرب.',
       pickupDate: 'تاريخ الاستلام',
       returnDate: 'تاريخ الإرجاع',
       pickupLocation: 'مكان الاستلام',
@@ -1644,8 +1786,8 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
           a: 'بعد إرسال طلبك عبر الموقع، تحصل فوراً على رقم مرجعي فريد (BNL-...)، ويمكنك التأكيد أو تعديل المواعيد في أي وقت عبر واتساب.',
         },
       ],
-      ctaTitlePrefix: 'استأجر سيارة في المغرب مع',
-      ctaSubtitle: 'توصيل سريع إلى المطار أو الفندق. حجز سهل بدون تعقيد ودعم طوال الأسبوع.',
+      ctaTitlePrefix: 'اهبط، اخرج، وانطلق مع',
+      ctaSubtitle: 'نُوصل لك السيارة إلى المطار أو فندقك. حجز سهل، ونساعدك طوال الأسبوع.',
       ctaBook: 'احجز الآن',
       ctaFleet: 'أسطولنا',
     },
@@ -1764,9 +1906,9 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       servicesHeading: 'خدماتنا',
       services: [
         'التوصيل للمطار 24/7',
-        'التوصيل للفندق والرياض',
-        'كراء قصير وطويل الأمد',
-        'التأمين القياسي (CDW) والتأمين المميز',
+        'التوصيل للفنادق والرياض',
+        'كراء قصير وطويل المدى',
+        'تأمين قياسي (CDW) ومميز',
       ],
       contactHeading: 'التواصل',
       rights: 'جميع الحقوق محفوظة.',
@@ -1805,8 +1947,17 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       pickupTime: 'ساعة الاستلام',
       returnDate: 'تاريخ الإرجاع',
       returnTime: 'ساعة الإرجاع',
+      choosePickupTime: 'اختر وقت الاستلام',
+      chooseReturnTime: 'اختر وقت الإرجاع',
+      otherTime: 'وقت آخر',
       pickupPlace: 'مكان الاستلام',
       returnPlace: 'مكان الإرجاع',
+      journeyHeading: 'الاستلام والإرجاع',
+      pickupCardTitle: 'الاستلام',
+      returnCardTitle: 'الإرجاع',
+      rentalDaySingular: 'يوم كراء',
+      rentalDayPlural: 'أيام كراء',
+      freeDeliveryLabel: 'توصيل مجاني',
       pickupPlaceholder: 'اختر مكان الاستلام',
       returnPlaceholder: 'اختر مكان الإرجاع',
       errPickupLocation: 'يرجى اختيار مكان الاستلام.',
@@ -1833,15 +1984,16 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       reservationConflict:
         'هذه السيارة محجوزة بالفعل خلال هذه الفترة. يرجى اختيار تواريخ أخرى أو تغيير السيارة.',
       clientInfo: 'معلومات الزبون',
+      clientInfoSubtitle: 'يرجى إدخال بياناتك لنتمكن من تأكيد حجزك.',
       fullName: 'الاسم الكامل',
       fullNamePlaceholder: 'مثال: كريم بنعلي',
       phone: 'رقم الهاتف',
       email: 'البريد الإلكتروني',
-      optional: '(اختياري)',
+      optional: 'اختياري',
       flightNumber: 'رقم الرحلة الجوية',
       message: 'ملاحظات إضافية',
       messagePlaceholder: 'تأخر الرحلة، طلب خاص...',
-      requiredNote: 'إجباري',
+      requiredNote: 'الحقول المحددة بعلامة * إجبارية لتأكيد حجزك.',
       insuranceHeading: 'تغطية التأمين',
       insuranceSubtitle:
         'سافر بكل ثقة. اختر مستوى الحماية المصمم خصيصاً لرحلتك.',
@@ -1884,11 +2036,16 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       printDirectly: 'طباعة مباشرة',
       close: 'إغلاق',
       errDates: 'يجب أن يكون تاريخ الإرجاع بعد تاريخ الاستلام.',
+      errPickupDate: 'يرجى اختيار تاريخ الاستلام.',
+      errReturnDate: 'يرجى اختيار تاريخ الإرجاع.',
+      selectDatesPrompt: 'اختر التواريخ',
       errDateTime: 'يجب أن يكون تاريخ ووقت الإرجاع بعد تاريخ ووقت الاستلام.',
       hoursLabel: 'الساعات',
       minutesLabel: 'الدقائق',
       confirmTimeLabel: 'تأكيد',
       errNamePhone: 'يرجى إدخال الاسم الكامل ورقم الهاتف.',
+      errFullName: 'يرجى إدخال الاسم الكامل.',
+      errPhone: 'يرجى إدخال رقم الهاتف.',
       errHotel: 'يرجى إدخال اسم أو عنوان الفندق أو الرياض.',
       errReturnHotel: 'يرجى إدخال اسم أو عنوان فندق أو رياض الإرجاع.',
       errGeneric: 'حدث خطأ أثناء تسجيل الحجز.',
@@ -1896,6 +2053,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
     calendar: {
       title: 'تقويم التوفر',
       subtitle: 'التوفر المباشر للسيارة',
+      selectDate: 'اختر التاريخ',
       selectPickupPrompt: 'اختر تاريخ الاستلام',
       selectReturnPrompt: 'اختر تاريخ الإرجاع',
       selectedRangeLabel: 'الفترة المختارة',
@@ -1924,6 +2082,7 @@ export const PUBLIC_COPY: Record<Language, PublicCopy> = {
       transmission: 'ناقل الحركة:',
       departure: 'الاستلام:',
       returnLabel: 'الإرجاع:',
+      duration: 'المدة:',
       location: 'المكان:',
       rental: 'الكراء',
       discount: 'الخصم',
