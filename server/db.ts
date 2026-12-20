@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { hashPassword } from './auth';
 import {
@@ -18,12 +19,64 @@ import type {
   WebsiteSettings,
 } from '../src/types/rental';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+const isVercelRuntime = Boolean(process.env.VERCEL);
+
+function findBundledDataDir(): string {
+  const candidates = [
+    path.resolve(process.cwd(), 'data'),
+    path.resolve(process.cwd(), '..', 'data'),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'bnloc.db'))) {
+      return dir;
+    }
+  }
+  return candidates[0];
 }
 
-const DB_PATH = path.join(DATA_DIR, 'bnloc.db');
+function resolveDatabasePath(): string {
+  const explicitDbPath = process.env.DATABASE_PATH?.trim();
+  if (explicitDbPath) {
+    const resolved = path.resolve(explicitDbPath);
+    fs.mkdirSync(path.dirname(resolved), { recursive: true });
+    return resolved;
+  }
+
+  const explicitDataDir = process.env.DATA_DIR?.trim();
+  if (explicitDataDir) {
+    const resolvedDir = path.resolve(explicitDataDir);
+    fs.mkdirSync(resolvedDir, { recursive: true });
+    return path.join(resolvedDir, 'bnloc.db');
+  }
+
+  if (isVercelRuntime) {
+    const tmpDir = path.join(os.tmpdir(), 'bnloc-data');
+    const tmpDbPath = path.join(tmpDir, 'bnloc.db');
+    if (!fs.existsSync(tmpDbPath)) {
+      fs.mkdirSync(tmpDir, { recursive: true });
+      const bundledDir = findBundledDataDir();
+      const bundledDb = path.join(bundledDir, 'bnloc.db');
+      if (fs.existsSync(bundledDb)) {
+        fs.copyFileSync(bundledDb, tmpDbPath);
+        for (const suffix of ['-wal', '-shm']) {
+          const srcSidecar = `${bundledDb}${suffix}`;
+          if (fs.existsSync(srcSidecar) && fs.statSync(srcSidecar).size > 0) {
+            fs.copyFileSync(srcSidecar, `${tmpDbPath}${suffix}`);
+          }
+        }
+      }
+    }
+    return tmpDbPath;
+  }
+
+  const dataDir = path.resolve(process.cwd(), 'data');
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  return path.join(dataDir, 'bnloc.db');
+}
+
+const DB_PATH = resolveDatabasePath();
 export const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = FULL');
@@ -3653,24 +3706,31 @@ function ensureValidAssetPathsV1(): void {
     },
   ];
 
-  const resolveLocalAssetDiskPath = (urlPath: string): string | null => {
+  const resolveLocalAssetDiskPaths = (urlPath: string): string[] | null => {
     if (!urlPath.startsWith('/')) return null;
     if (urlPath.startsWith('/assets/')) {
-      return path.resolve(process.cwd(), 'public', urlPath.slice(1));
+      return [
+        path.resolve(process.cwd(), 'public', urlPath.slice(1)),
+        path.resolve(process.cwd(), 'dist', urlPath.slice(1)),
+      ];
     }
     if (urlPath.startsWith('/src/assets/')) {
-      return path.resolve(process.cwd(), urlPath.slice(1));
+      return [
+        path.resolve(process.cwd(), urlPath.slice(1)),
+        path.resolve(process.cwd(), 'dist', urlPath.slice(1)),
+      ];
     }
     if (urlPath.startsWith('/uploads/vehicles/')) {
-      return path.resolve(process.cwd(), urlPath.slice(1));
+      return [path.resolve(process.cwd(), urlPath.slice(1))];
     }
     return null;
   };
 
   const assetExists = (urlPath: string): boolean => {
-    const diskPath = resolveLocalAssetDiskPath(urlPath);
-    if (!diskPath) return true;
-    return fs.existsSync(diskPath);
+    if (isVercelRuntime) return true;
+    const diskPaths = resolveLocalAssetDiskPaths(urlPath);
+    if (!diskPaths) return true;
+    return diskPaths.some((p) => fs.existsSync(p));
   };
 
   const findModelImages = (name: string, brand: string, model: string): string[] => {

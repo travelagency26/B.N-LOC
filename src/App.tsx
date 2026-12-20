@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { PublicSite } from './components/public/PublicSite';
+import { mountGlobalLenis, resizeLenis, scrollToTop } from './lib/lenis';
 
 const AdminApp = lazy(() =>
   import('./components/admin/AdminApp').then((m) => ({ default: m.AdminApp }))
@@ -18,7 +19,19 @@ export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
 
   useEffect(() => {
-    const onPopState = () => setPathname(window.location.pathname);
+    return mountGlobalLenis();
+  }, []);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => resizeLenis());
+    return () => cancelAnimationFrame(raf);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPathname(window.location.pathname);
+      requestAnimationFrame(() => resizeLenis());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -27,7 +40,7 @@ export default function App() {
     if (window.location.pathname !== to) {
       window.history.pushState({}, '', to);
       setPathname(to);
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollToTop({ immediate: true });
     }
   };
 

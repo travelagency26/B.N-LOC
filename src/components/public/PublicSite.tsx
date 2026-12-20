@@ -50,6 +50,7 @@ import type {
   WebsiteSettings,
 } from '../../types/rental';
 import { apiFetch } from '../../lib/api';
+import { resizeLenis, scrollToTop } from '../../lib/lenis';
 import { todayISO, type CurrencyRates } from '../../lib/rentalLogic';
 import {
   PUBLIC_COPY,
@@ -329,6 +330,11 @@ export function PublicSite({ onOpenAdmin: _onOpenAdmin }: PublicSiteProps) {
   // FAQ state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => resizeLenis());
+    return () => cancelAnimationFrame(raf);
+  }, [page, openFaq, mobileFiltersOpen, vehicles.length]);
+
   // Contact form state
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -538,7 +544,7 @@ export function PublicSite({ onOpenAdmin: _onOpenAdmin }: PublicSiteProps) {
     ) {
       loadBootstrap(pickupDate, returnDate);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop({ duration: 0.85 });
   };
 
   const navigatePath = (rawPath: string) => {
@@ -556,7 +562,7 @@ export function PublicSite({ onOpenAdmin: _onOpenAdmin }: PublicSiteProps) {
     setRouteSlug(parsed.slug || null);
     setMobileNavOpen(false);
     pushLocalizedUrl(parsed.basePath, nextLang);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop({ duration: 0.85 });
   };
 
   const handleLanguageChange = (nextLang: Language) => {
@@ -997,7 +1003,7 @@ export function PublicSite({ onOpenAdmin: _onOpenAdmin }: PublicSiteProps) {
                 className="absolute inset-0 overflow-hidden pointer-events-none select-none z-0"
               >
                 <img
-                  src="/assets/aistudio/b__Photorealistic_nigh_0afbd72b.webp"
+                  src="/assets/aistudio/hero_airport_desktop_v2.webp"
                   alt={
                     lang === 'en'
                       ? 'Range Rover and dark sedans parked outside an illuminated Moroccan building at dusk with a traveler pulling luggage — BN.LOC car rental in Marrakech'

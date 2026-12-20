@@ -1,0 +1,27 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "{data/bnloc.db*,dist/index.html}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!assets/|src/assets/|trust-badges/|favicon\\.ico|hero\\.html|robots\\.txt|sitemap\\.xml|api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

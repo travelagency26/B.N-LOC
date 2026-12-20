@@ -33,6 +33,7 @@ import {
   formatCurrency,
   type CurrencyRates,
 } from '../../lib/rentalLogic';
+import { scrollToTop } from '../../lib/lenis';
 import { apiFetch, ApiError } from '../../lib/api';
 import { renderBrandGold } from '../common/BrandGoldText';
 import {
@@ -500,7 +501,7 @@ export function BookingPageView({
       });
       setConfirmed(data.reservation);
       onBookingCreated();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToTop({ duration: 0.85 });
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : copy.errGeneric);
     } finally {

@@ -5,8 +5,9 @@ import cookieParser from 'cookie-parser';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { createServer as createViteServer } from 'vite';
+import { pathToFileURL } from 'node:url';
 import {
   db,
   initDatabase,
@@ -69,7 +70,12 @@ import { getCanonicalRedirectTarget } from './src/seo/seoConfig';
 
 initDatabase();
 
-const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads');
+const isVercelRuntime = Boolean(process.env.VERCEL);
+const UPLOADS_ROOT = process.env.UPLOADS_DIR?.trim()
+  ? path.resolve(process.env.UPLOADS_DIR.trim())
+  : isVercelRuntime
+    ? path.join(os.tmpdir(), 'bnloc-uploads')
+    : path.resolve(process.cwd(), 'uploads');
 const VEHICLE_UPLOADS_DIR = path.join(UPLOADS_ROOT, 'vehicles');
 const DOCUMENT_UPLOADS_DIR = path.join(UPLOADS_ROOT, 'documents');
 fs.mkdirSync(VEHICLE_UPLOADS_DIR, { recursive: true });
@@ -273,8 +279,26 @@ app.use('/api', (_req, res, next) => {
 
 // Serve static assets and uploads with caching headers
 app.use('/assets', express.static(path.resolve(process.cwd(), 'public/assets'), { maxAge: '7d' }));
+app.use('/assets', express.static(path.resolve(process.cwd(), 'dist/assets'), { maxAge: '7d' }));
 app.use('/trust-badges', express.static(path.resolve(process.cwd(), 'public/trust-badges')));
 app.use('/uploads/vehicles', express.static(VEHICLE_UPLOADS_DIR, { maxAge: '7d' }));
+
+app.get('/api/health', (_req, res) => {
+  try {
+    const row = db.prepare('SELECT COUNT(*) AS count FROM vehicles WHERE active = 1').get() as
+      | { count: number }
+      | undefined;
+    res.json({
+      ok: true,
+      database: 'sqlite',
+      active_vehicles: row?.count ?? 0,
+      runtime: isVercelRuntime ? 'vercel-serverless' : 'node',
+    });
+  } catch (err) {
+    console.error('Health check failed:', err);
+    res.status(500).json({ ok: false, error: 'Database unavailable.' });
+  }
+});
 
 // ==================== PUBLIC API ====================
 
@@ -2680,11 +2704,61 @@ app.get('/sitemap.xml', (req, res) => {
 
 // ==================== FRONTEND SERVING (VITE DEV / DIST PROD) ====================
 
+function resolveDistDir(): string {
+  const candidates = [
+    path.resolve(process.cwd(), 'dist'),
+    path.resolve(process.cwd(), '..', 'dist'),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'index.html'))) {
+      return dir;
+    }
+  }
+  return candidates[0];
+}
+
+function attachProductionStaticAndSpa(): void {
+  const distDir = resolveDistDir();
+  const distIndexPath = path.join(distDir, 'index.html');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir, { index: false }));
+  }
+  app.get('*', (req, res, next) => {
+    if (!shouldHandleSeoHtmlRequest(req)) {
+      return next();
+    }
+    const redirectTarget = getCanonicalRedirectTarget(req.path);
+    if (redirectTarget) {
+      const qs = req.originalUrl.includes('?')
+        ? req.originalUrl.slice(req.originalUrl.indexOf('?'))
+        : '';
+      return res.redirect(301, `${redirectTarget}${qs}`);
+    }
+    if (!fs.existsSync(distIndexPath)) {
+      return next();
+    }
+    const rawHtml = fs.readFileSync(distIndexPath, 'utf-8');
+    const { html, route, notFound } = renderSeoHtml(rawHtml, req, db);
+    if (!route.indexable || notFound) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+    res
+      .status(notFound ? 404 : 200)
+      .setHeader('Content-Type', 'text/html; charset=utf-8')
+      .send(html);
+  });
+}
+
+if (isVercelRuntime) {
+  attachProductionStaticAndSpa();
+}
+
 async function startServer() {
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const viteReady = createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -2730,30 +2804,7 @@ async function startServer() {
         .catch(next);
     });
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    const distIndexPath = path.join(distDir, 'index.html');
-    app.use(express.static(distDir, { index: false }));
-    app.get('*', (req, res, next) => {
-      if (!shouldHandleSeoHtmlRequest(req)) {
-        return next();
-      }
-      const redirectTarget = getCanonicalRedirectTarget(req.path);
-      if (redirectTarget) {
-        const qs = req.originalUrl.includes('?')
-          ? req.originalUrl.slice(req.originalUrl.indexOf('?'))
-          : '';
-        return res.redirect(301, `${redirectTarget}${qs}`);
-      }
-      const rawHtml = fs.readFileSync(distIndexPath, 'utf-8');
-      const { html, route, notFound } = renderSeoHtml(rawHtml, req, db);
-      if (!route.indexable || notFound) {
-        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      }
-      res
-        .status(notFound ? 404 : 200)
-        .setHeader('Content-Type', 'text/html; charset=utf-8')
-        .send(html);
-    });
+    attachProductionStaticAndSpa();
   }
 
   app.listen(PORT, '0.0.0.0', () => {
@@ -2761,5 +2812,16 @@ async function startServer() {
   });
 }
 
-startServer();
+const isDirectExecution =
+  !isVercelRuntime &&
+  typeof process.argv[1] === 'string' &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isDirectExecution) {
+  startServer();
+}
+
+export { app };
+export default app;
+
 
