@@ -67,6 +67,7 @@ import {
   shouldHandleSeoHtmlRequest,
 } from './server/seo';
 import { getCanonicalRedirectTarget } from './src/seo/seoConfig';
+import { getSupabaseConfigStatus } from './server/pg';
 
 initDatabase();
 
@@ -288,11 +289,15 @@ app.get('/api/health', (_req, res) => {
     const row = db.prepare('SELECT COUNT(*) AS count FROM vehicles WHERE active = 1').get() as
       | { count: number }
       | undefined;
+    const sbStatus = getSupabaseConfigStatus();
     res.json({
       ok: true,
       database: 'sqlite',
       active_vehicles: row?.count ?? 0,
       runtime: isVercelRuntime ? 'vercel-serverless' : 'node',
+      supabase_configured:
+        sbStatus.supabase_url_configured && sbStatus.supabase_publishable_key_configured,
+      postgres_configured: sbStatus.postgres_url_configured,
     });
   } catch (err) {
     console.error('Health check failed:', err);
