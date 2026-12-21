@@ -97,6 +97,9 @@ const BookingPageView = lazy(() =>
 const SeoLandingPage = lazy(() =>
   import('./SeoLandingPage').then((m) => ({ default: m.SeoLandingPage }))
 );
+const AgencyGoogleMap = lazy(() =>
+  import('./AgencyGoogleMap').then((m) => ({ default: m.AgencyGoogleMap }))
+);
 
 type PublicPage =
   | 'home'
@@ -2039,6 +2042,20 @@ export function PublicSite({ onOpenAdmin: _onOpenAdmin }: PublicSiteProps) {
                       </motion.a>
                     </div>
                   </motion.div>
+
+                  <Suspense
+                    fallback={
+                      <div className="w-full h-[360px] sm:h-[420px] rounded-2xl border border-white/15 bg-[#0E0F12] flex items-center justify-center text-slate-300 text-sm">
+                        {lang === 'en'
+                          ? 'Loading Google Maps...'
+                          : lang === 'ar'
+                            ? 'جاري تحميل خرائط جوجل...'
+                            : 'Chargement de Google Maps...'}
+                      </div>
+                    }
+                  >
+                    <AgencyGoogleMap settings={settings} lang={lang} />
+                  </Suspense>
                 </div>
               </MotionConfig>
             </section>
