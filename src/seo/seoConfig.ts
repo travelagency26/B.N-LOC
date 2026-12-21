@@ -57,7 +57,7 @@ export interface SeoMetaPayload {
 }
 
 export const CANONICAL_ORIGIN = 'https://www.bnloc.com';
-export const DEFAULT_HERO_IMAGE = '/assets/aistudio/hero_airport_desktop_v2.webp';
+export const DEFAULT_HERO_IMAGE = '/assets/aistudio/b__Photorealistic_nigh_0afbd72b.webp';
 export const DEFAULT_LOGO_IMAGE = '/assets/bnloc-logo-wide-2x.png';
 
 export const SUPPORTED_LANGUAGES: readonly Language[] = ['fr', 'en', 'ar'];

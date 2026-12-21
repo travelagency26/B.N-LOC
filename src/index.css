@@ -31,10 +31,89 @@ body:has(.bn-admin-surface) ::-webkit-scrollbar-track {
 }
 
 /* ==========================================================================
+   HOMEPAGE HERO WALLPAPER — RESPONSIVE PRESENTATION
+   ========================================================================== */
+.hero-bg-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  background-color: #0A0A0A;
+  background-image: url('/assets/aistudio/b__Photorealistic_nigh_0afbd72b.webp');
+  background-size: cover;
+  background-repeat: no-repeat;
+  /* Mobile (360px - 430px): Focus on traveler with luggage + Range Rover front */
+  background-position: 53% 38%;
+}
+
+.hero-bg-img {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: cover;
+  /* Mobile default: Intelligent focal positioning on traveler and vehicle */
+  object-position: 53% 38%;
+  image-rendering: -webkit-optimize-contrast;
+  transform: translateZ(0);
+  /* Luminous luxury enhancement: lifts ambient shadows and brightens vehicle and architectural details */
+  filter: brightness(1.08) contrast(1.03);
+}
+
+/* Tablet (768px): Balanced framing of traveler, Range Rover, and terminal arches */
+@media (min-width: 640px) {
+  .hero-bg-container {
+    background-position: 52% 40%;
+  }
+  .hero-bg-img {
+    object-position: 52% 40%;
+  }
+}
+
+@media (min-width: 768px) {
+  .hero-bg-container {
+    background-position: 52% 42%;
+  }
+  .hero-bg-img {
+    object-position: 52% 42%;
+  }
+}
+
+/* Desktop (1024px, 1440px): Expansive full-width panorama */
+@media (min-width: 1024px) {
+  .hero-bg-container {
+    background-position: 50% 42%;
+  }
+  .hero-bg-img {
+    object-position: 50% 42%;
+  }
+}
+
+@media (min-width: 1440px) {
+  .hero-bg-container {
+    background-position: center 40%;
+  }
+  .hero-bg-img {
+    object-position: center 40%;
+  }
+}
+
+/* Ultra-wide Desktop (1920px+): Full-width cinematic proportions */
+@media (min-width: 1920px) {
+  .hero-bg-container {
+    background-position: center 42%;
+  }
+  .hero-bg-img {
+    object-position: center 42%;
+  }
+}
+
+/* ==========================================================================
    HERO MASK REVEAL ANIMATION (Exact rules)
    ========================================================================== */
-/* Placeholder: Background photo URL goes here */
-/* --hero-bg: url('/assets/aistudio/hero_bnloc_home.webp'); */
 
 .txt-mask-reveal {
   font-size: clamp(2.2rem, 6vw, 4.25rem);
@@ -45,6 +124,7 @@ body:has(.bn-admin-surface) ::-webkit-scrollbar-track {
   color: #ffffff;
   margin: 0 0 16px;
   text-wrap: balance;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 .txt-mask-reveal > span { display: block; overflow: hidden; padding-bottom: 0.08em; }
@@ -58,7 +138,7 @@ body:has(.bn-admin-surface) ::-webkit-scrollbar-track {
 }
 
 .hero__subtitle {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.92);
   font-family: "Outfit", system-ui, sans-serif;
   font-weight: 500;
   font-size: clamp(1rem, 2.2vw, 1.35rem);
@@ -67,6 +147,7 @@ body:has(.bn-admin-surface) ::-webkit-scrollbar-track {
   text-wrap: wrap;
   text-align: center;
   min-height: 1.5em;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 
 :lang(ar) .txt-mask-reveal,
@@ -379,7 +460,7 @@ header[data-testid="site-navbar"].bn-navbar--scrolled .bn-pill-navbar {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  opacity: 0.5;
+  opacity: 1;
   transition: opacity 0.45s ease;
   pointer-events: none;
   z-index: 0;

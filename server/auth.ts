@@ -5,11 +5,10 @@ import { db } from './db';
 const SESSION_COOKIE_NAME = 'bnloc_admin_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
+const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString('hex');
+
 function getSessionSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    'bnloc-morocco-default-dev-secret-change-in-prod-2026'
-  );
+  return process.env.SESSION_SECRET?.trim() || EPHEMERAL_DEV_SECRET;
 }
 
 export function hashPassword(password: string): string {

@@ -12,13 +12,28 @@ export function hasRealDatabaseUrl(rawUrl = process.env.DATABASE_URL): boolean {
   return true;
 }
 
+export function normalizeDbClient(raw = process.env.DB_CLIENT): {
+  raw: string;
+  normalized: 'sqlite' | 'postgres' | null;
+} {
+  const value = (raw || 'sqlite').trim().toLowerCase();
+  if (!value || value === 'sqlite') {
+    return { raw: value, normalized: 'sqlite' };
+  }
+  if (value === 'postgres' || value === 'pg' || value === 'postgresql') {
+    return { raw: value, normalized: 'postgres' };
+  }
+  return { raw: value, normalized: null };
+}
+
 export function getSupabaseConfigStatus() {
+  const { raw, normalized } = normalizeDbClient();
   return {
     supabase_url_configured: Boolean(process.env.SUPABASE_URL?.trim()),
     supabase_publishable_key_configured: Boolean(process.env.SUPABASE_PUBLISHABLE_KEY?.trim()),
     supabase_secret_key_configured: Boolean(process.env.SUPABASE_SECRET_KEY?.trim()),
     postgres_url_configured: hasRealDatabaseUrl(),
-    db_client: (process.env.DB_CLIENT || 'sqlite').trim().toLowerCase(),
+    db_client: normalized ?? raw,
   };
 }
 

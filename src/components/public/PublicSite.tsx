@@ -1000,10 +1000,10 @@ export function PublicSite({ onOpenAdmin: _onOpenAdmin }: PublicSiteProps) {
               {/* Hero background image */}
               <div
                 data-testid="hero-bg-layer"
-                className="absolute inset-0 overflow-hidden pointer-events-none select-none z-0"
+                className="hero-bg-container absolute inset-0 overflow-hidden pointer-events-none select-none z-0"
               >
                 <img
-                  src="/assets/aistudio/hero_airport_desktop_v2.webp"
+                  src="/assets/aistudio/b__Photorealistic_nigh_0afbd72b.webp"
                   alt={
                     lang === 'en'
                       ? 'Range Rover and dark sedans parked outside an illuminated Moroccan building at dusk with a traveler pulling luggage — BN.LOC car rental in Marrakech'
@@ -1011,17 +1011,18 @@ export function PublicSite({ onOpenAdmin: _onOpenAdmin }: PublicSiteProps) {
                         ? 'سيارة رنج روفر وسيارات فاخرة متوقفة أمام مبنى مغربي مضاء عند الغسق مع مسافر — كراء السيارات في مراكش BN.LOC'
                         : 'Range Rover et berlines garées devant un bâtiment marocain illuminé au crépuscule avec un voyageur — Location de voiture à Marrakech BN.LOC'
                   }
-                  width={1920}
-                  height={1080}
+                  width={2608}
+                  height={1456}
                   loading="eager"
                   fetchPriority="high"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full max-w-full object-cover object-center"
+                  className="hero-bg-img w-full h-full max-w-full object-cover object-[53%_38%] sm:object-[52%_40%] md:object-[52%_42%] lg:object-[50%_42%] xl:object-[center_40%] 2xl:object-[center_42%]"
                 />
+                {/* Luminous luxury scrim: ultra-light gradient preserving full vehicle and palace visibility with crisp text readability */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/35 via-black/10 to-transparent"
+                  className="absolute inset-0 bg-gradient-to-b from-black/32 via-transparent to-black/20 pointer-events-none"
                 />
               </div>
 

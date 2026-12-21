@@ -67,8 +67,11 @@ import {
   shouldHandleSeoHtmlRequest,
 } from './server/seo';
 import { getCanonicalRedirectTarget } from './src/seo/seoConfig';
-import { getSupabaseConfigStatus } from './server/pg';
+import { validateServerEnv, logEnvValidationReport } from './server/env';
+import { getPublicSupabaseConfig, inspectSupabaseLiveStatus } from './server/supabase';
 
+const envReport = validateServerEnv();
+logEnvValidationReport(envReport);
 initDatabase();
 
 const isVercelRuntime = Boolean(process.env.VERCEL);
@@ -289,19 +292,53 @@ app.get('/api/health', (_req, res) => {
     const row = db.prepare('SELECT COUNT(*) AS count FROM vehicles WHERE active = 1').get() as
       | { count: number }
       | undefined;
-    const sbStatus = getSupabaseConfigStatus();
+    const report = validateServerEnv();
     res.json({
       ok: true,
       database: 'sqlite',
       active_vehicles: row?.count ?? 0,
       runtime: isVercelRuntime ? 'vercel-serverless' : 'node',
+      env_ok: report.ok,
+      env_warnings_count: report.warnings.length,
       supabase_configured:
-        sbStatus.supabase_url_configured && sbStatus.supabase_publishable_key_configured,
-      postgres_configured: sbStatus.postgres_url_configured,
+        report.flags.supabase_url_configured &&
+        report.flags.supabase_publishable_key_configured,
+      supabase_secret_configured: report.flags.supabase_secret_key_configured,
+      postgres_configured: report.flags.postgres_configured,
+      session_secret_configured: report.flags.session_secret_configured,
     });
   } catch (err) {
     console.error('Health check failed:', err);
     res.status(500).json({ ok: false, error: 'Database unavailable.' });
+  }
+});
+
+// Public-only Supabase config (never exposes SUPABASE_SECRET_KEY or DATABASE_URL)
+app.get('/api/public/supabase-config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getPublicSupabaseConfig());
+});
+
+// Admin-only read-only Supabase live diagnostic (Postgres tables, RLS, Storage, Auth)
+app.get('/api/admin/supabase/status', requireAdmin, async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const status = await inspectSupabaseLiveStatus();
+    const env = validateServerEnv();
+    res.json({
+      active_runtime_database: 'sqlite',
+      env: {
+        ok: env.ok,
+        errors: env.errors,
+        warnings: env.warnings,
+        flags: env.flags,
+      },
+      ...status,
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Unable to inspect Supabase status.',
+    });
   }
 });
 
